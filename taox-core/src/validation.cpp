@@ -33,6 +33,9 @@
 #include <kernel/warning.h>
 #include <logging/timer.h>
 #include <node/blockstorage.h>
+#ifdef DENZUVE_ENABLE_QUANTUMSHIELD
+#include <node/profundus_adapter.h>
+#endif
 #include <node/utxo_snapshot.h>
 #include <policy/ephemeral_policy.h>
 #include <policy/policy.h>
@@ -1148,6 +1151,66 @@ bool MemPoolAccept::PolicyScriptChecks(const ATMPArgs& args, Workspace& ws)
     TxValidationState& state = ws.m_state;
 
     constexpr script_verify_flags scriptVerifyFlags = STANDARD_SCRIPT_VERIFY_FLAGS;
+
+#ifdef DENZUVE_ENABLE_QUANTUMSHIELD
+    if (m_active_chainstate.m_chainman.m_options.profundus_regtest_enforcement) {
+        using namespace profundus;
+        using D = core_adapter::CandidateDisposition;
+        const auto& manager=m_active_chainstate.m_chainman;
+        if (manager.GetParams().GetChainType()!=ChainType::REGTEST ||
+            !(GetBlockScriptFlags(*m_active_chainstate.m_chain.Tip(),manager) & SCRIPT_VERIFY_WITNESS))
+            return state.Error("profundus-regtest-mempool-prerequisite");
+        auto is_protected=[](const CScript& script) {
+            return validation::protected_script({script.data(),script.size()},
+                                                validation::LabEncoding::regtest_v2);
+        };
+        const bool protected_spend=std::any_of(tx.vin.begin(),tx.vin.end(),
+            [&](const CTxIn& input) { return is_protected(m_view.AccessCoin(input.prevout).out.scriptPubKey); });
+        if (protected_spend) {
+            try {
+                core_adapter::CandidateQueue queue(2,0);
+                const auto outcome=core_adapter::CheckCandidate(tx,m_view,
+                    manager.GetConsensus().hashGenesisBlock,true,
+                    {0,core_adapter::REGTEST_PROTECTED_COST,core_adapter::REGTEST_PROTECTED_LIMIT},
+                    nullptr,nullptr,&queue,validation::LabEncoding::regtest_v2);
+                const auto disposition=core_adapter::TransportCandidate(outcome.result,state);
+                if (disposition==D::defer_local) return false;
+                if (disposition==D::reject_candidate) {
+                    if (outcome.result==validation::Result::over_budget)
+                        return state.Invalid(TxValidationResult::TX_MEMPOOL_POLICY,"profundus-regtest-work-limit");
+                    // Witness-specific rejection must not poison the txid of a corrected witness.
+                    return state.Invalid(TxValidationResult::TX_WITNESS_MUTATED,"profundus-regtest-protected-rejected");
+                }
+                if (outcome.result!=validation::Result::protected_inputs_valid)
+                    return state.Error("profundus-regtest-mempool-inconsistent");
+                auto& data=ws.m_precomputed_txdata;
+                if (!data.m_spent_outputs_ready) {
+                    std::vector<CTxOut> outputs;
+                    outputs.reserve(tx.vin.size());
+                    for (const auto& input:tx.vin) outputs.push_back(m_view.AccessCoin(input.prevout).out);
+                    data.Init(tx,std::move(outputs));
+                }
+                // Only the exact authenticated native fixture program may bypass
+                // the unknown-witness policy bit, and only after hybrid verification.
+                // Do not cache this mixed-flag verdict as a whole script result.
+                for (unsigned i=0;i<tx.vin.size();++i) {
+                    auto flags=scriptVerifyFlags;
+                    if (is_protected(data.m_spent_outputs[i].scriptPubKey))
+                        flags &= ~SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM;
+                    CScriptCheck check(data.m_spent_outputs[i],tx,GetValidationCache().m_signature_cache,
+                                       i,flags,true,&data);
+                    if (const auto result=check();result.has_value())
+                        return state.Invalid(TxValidationResult::TX_NOT_STANDARD,
+                            strprintf("mempool-script-verify-flag-failed (%s)",ScriptErrorString(result->first)),
+                            result->second);
+                }
+                return true;
+            } catch (...) {
+                return state.Error("profundus-regtest-mempool-local-error");
+            }
+        }
+    }
+#endif
 
     // Check input scripts and signatures.
     // This is done last to help prevent CPU exhaustion denial-of-service attacks.
@@ -2461,6 +2524,30 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
              Ticks<MillisecondsDouble>(m_chainman.time_forks) / m_chainman.num_blocks_total);
 
     const bool fScriptChecks{!!script_check_reason};
+#ifdef DENZUVE_ENABLE_QUANTUMSHIELD
+    // Explicit in-memory regtest fixture, not an assigned production rule.
+    // Apply the same check to template validation and actual block connection.
+    // No overlapping dry-run callback or assumed-valid shortcut.
+    std::optional<profundus::core_adapter::CandidateBlockSession> protected_session;
+    std::optional<profundus::core_adapter::CandidateQueue> protected_queue;
+    if (m_chainman.m_options.profundus_regtest_enforcement) {
+        if (params.GetChainType() != ChainType::REGTEST ||
+            !fScriptChecks || !(flags & SCRIPT_VERIFY_WITNESS)) {
+            return state.Error("profundus-regtest-enforcement-prerequisite");
+        }
+        if (block.vtx.size() > 1) {
+            try {
+                // Fixed fixture values, not proposed mainnet resource limits.
+                protected_session.emplace(profundus::core_adapter::REGTEST_PROTECTED_COST,
+                    profundus::core_adapter::REGTEST_PROTECTED_LIMIT,
+                    profundus::validation::LabEncoding::regtest_v2);
+                protected_queue.emplace(2, 0);
+            } catch (...) {
+                return state.Error("profundus-regtest-local-setup");
+            }
+        }
+    }
+#endif
     const kernel::ChainstateRole role{GetRole()};
     if (script_check_reason != m_last_script_check_reason_logged && role.validated && !role.historical) {
         if (fScriptChecks) {
@@ -2539,6 +2626,20 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
             break;
         }
 
+#ifdef DENZUVE_ENABLE_QUANTUMSHIELD
+        if (protected_session && !tx.IsCoinBase()) {
+            using D = profundus::core_adapter::CandidateDisposition;
+            const auto outcome = protected_session->CheckNext(
+                tx, view, params.GetConsensus().hashGenesisBlock, true,
+                nullptr, nullptr, &*protected_queue);
+            const auto disposition = profundus::core_adapter::TransportCandidate(outcome.result, state);
+            if (disposition == D::reject_candidate) {
+                state.Invalid(BlockValidationResult::BLOCK_CONSENSUS,
+                              "profundus-regtest-protected-rejected");
+            }
+            if (disposition != D::continue_legacy || !state.IsValid()) break;
+        }
+#endif
         if (!tx.IsCoinBase() && fScriptChecks)
         {
             bool fCacheResults = fJustCheck; /* Don't cache results if we're actually connecting blocks (still consult the cache, though) */
@@ -6200,6 +6301,18 @@ ChainstateManager::ChainstateManager(const util::SignalInterrupt& interrupt, Opt
       m_blockman{interrupt, std::move(blockman_options)},
       m_validation_cache{m_options.script_execution_cache_bytes, m_options.signature_cache_bytes}
 {
+    if (m_options.profundus_regtest_enforcement) {
+#ifndef DENZUVE_ENABLE_QUANTUMSHIELD
+        throw std::invalid_argument("Profundus fixture requires Quantum Shield build");
+#else
+        const auto& params=m_options.chainparams;
+        if (params.GetChainType()!=ChainType::REGTEST ||
+            params.GetConsensus().hashGenesisBlock!=uint256{"3feecd2d848a559f804e7738b06cff4b9cfa64e274756854c2983918a89af1ec"} ||
+            params.GetConsensus().SegwitHeight!=0) {
+            throw std::invalid_argument("Profundus fixture requires exact Denzuve witness-enabled regtest");
+        }
+#endif
+    }
 }
 
 ChainstateManager::~ChainstateManager()
