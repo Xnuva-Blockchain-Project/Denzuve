@@ -1,0 +1,57 @@
+# Denzuve Profundus — T620 qualification handover
+
+Status: preparation only, 3 December 2026. Owner direction: reuse applicable Aurzola evidence and run one comprehensive Denzuve campaign on T620 after the integrated build and implementation gates are ready. Do not interrupt the current Aurzola campaign.
+
+## Candidate and evidence
+
+Integrated source at preparation: 2d0c078f9b18bcfb89ab7c1b77cd431be3471047
+Branch: development/denzuve-profundus-d7-integrated
+Integrated workflow: https://github.com/Xnuva-Blockchain-Project/Denzuve/actions/runs/47091313625
+Independent commonality workflow: https://github.com/Xnuva-Blockchain-Project/Denzuve/actions/runs/47090207974
+
+Passed evidence as observed at preparation:
+- Core and RandomX: 47087703855.
+- Isolated mining/resilience: 47087770621.
+- Native CPU mining compilation only: 47088332203.
+- Shared PoW arithmetic native regressions: 47089149565.
+- Quantum Shield laboratory: 47088709774; consolidated laboratory job in 47091313625 also passed.
+- Identity mappings and localisation gitlink: 47090965549.
+
+Evidence is scoped to the exact source and configuration tested. Commonality and consolidated native/GUI jobs were still running at preparation. Reuse matching independent module results; do not mistake a laboratory or compile pass for native runtime or production qualification. The final source must be selected after reviewed corrections and implementation decisions; the preparation branch is not a release candidate.
+
+## Readiness before allocating the T620
+
+1. Review the completed integrated native/GUI job and commonality evidence; correct genuine failures only.
+2. Finish native mining control/lifecycle and accepted-block accounting qualification; complete operational resilience integration without importing Aurzola recovery permissions. Resolve the remaining required internal identity dispositions.
+3. Decide and document the intended Quantum Shield release scope. The current candidate contains an isolated contract, not production wallet, mempool, relay or protected-spend enforcement. If these are required for Profundus, complete their integration before final release qualification; reuse applicable Aurzola implementations and evidence, adapting Denzuve chain identity and parameters. No production activation by implication.
+4. Preserve Denzuve historical Scrypt validation, genesis, monetary parameters, address and database compatibility. RandomX mainnet activation stays disabled unless separately approved and qualified.
+5. Freeze one exact source commit, resolved dependency revisions and configuration. Preserve the corrected Localisation gitlink e78d15a0db30585363ff8e4363e07c20d72c1c45; use PYTHONDONTWRITEBYTECODE=1 in the campaign, verify clean module trees, and do not conceal generated-file failures.
+6. Confirm Aurzola T620 qualification is finished or explicitly approved resource separation, adequate disk/RAM, and a private staging location. No changes to active services or treasury.
+
+## One campaign, one fresh build tree
+
+Use an isolated checkout of the frozen commit, explicit absolute source/build/evidence/data paths outside live service directories, and a controlled job count based on T620 capacity. Record compiler, CMake, Qt, Python, OpenSSL, OS, resolved pins, CMake options and source cleanliness. Build daemon, CLI, GUI, wallet utilities and native diagnostics in one build tree; record SHA256 of exact operator binaries. No wholesale upstream rebase. Use the same compiled binaries for subsequent network staging and restart evidence where appropriate.
+
+Use one recorded CTest inventory and one full applicable functional test inventory. Capture per-test exit/result/duration, logs, skips and missing tests. Run native mining and protected transaction lifecycle only where implementation exists and the isolated fixture is enabled. Add targeted tests for changed adapters, failure paths and Denzuve-specific rules. Do not execute an already-passed suite twice solely to create a new checkpoint. A failed or skipped mandatory gate remains open.
+
+## Currency-specific acceptance gates
+
+| Gate | Required evidence |
+|---|---|
+| Identity | Denzuve executables, GUI and localisation, DZUV and Princeps display; unchanged compatibility identifiers where required; clean source and submodule trees |
+| Consensus | Exact historical genesis and approved monetary parameters, historical Scrypt and contextual regtest RandomX, target/chainwork equivalence, block acceptance and rejection, seed rollover |
+| Native mining | Isolated actual block acceptance, wallet credit and maturity, accurate rewards, stop/restart, stale work cancellation; no unapproved mainnet activation |
+| Wallet | Disposable copy of historical wallet (never original), balance reconciliation at same verified tip, backup/restore, encryption and restart, spend only on isolated test network |
+| Resilience | Sync/reorg, node loss/restart, correct readiness, no unauthorised recovery bypass, RPC continuity |
+| Quantum Shield | Explicit scope, Denzuve-specific native and security evidence for enabled capabilities; otherwise accurately report inactive/laboratory status |
+| Actual network | Separate wallet-disabled staging node, independently verified Denzuve mainnet genesis/anchor and trusted P2P peers, assumevalid=0, full historical verification, clean stop and offline restart; then separately authorised live-network acceptance |
+| Treasury | Applicable accounting and reconciliation, no payments or live credentials in qualification |
+| Sustained operation | 24–48 hours with evidence of actual stable operation, not just process uptime; recovery and rollback verified |
+
+No use of Aurzola genesis, wallet secrets or activation parameters. Mainnet staging must use dedicated datadir, loopback-only RPC, explicit unique ports and no production service replacement. Obtain real anchor and peer evidence independently before starting. Any live mining or spending requires separate explicit approval and applicable qualification.
+
+## Evidence and release decision
+
+Capture immutable source and dependency identity, binary checksums, inventory, logs, chain anchors, wallet reconciliation (redacted), restart evidence and release-gate disposition. Retain all failures; distinguish candidate evidence from release approval. A single campaign can contain multiple sequential phases and use the same binaries; it does not remove the mandatory sustained operation gate.
+
+This document is a handover plan, not an executable runner. Create the exact campaign command and resource limits against the frozen source and actual T620 inventory, once the implementation and current Aurzola workload permit. No local commands or live service changes were performed at preparation.
