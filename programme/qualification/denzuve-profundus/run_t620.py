@@ -18,6 +18,7 @@ PINS = {
     "taox_shared_randomx_foundation": "RANDOMX",
     "denzuve_shared_mining": "MINING",
     "denzuve_shared_resilience": "RESILIENCE",
+    "denzuve_quantumshield_reference": "QUANTUMSHIELD_REFERENCE",
     "dzuv_transition": "POW_TRANSITION",
     "dzuv_retarget": "RETARGET",
     "dzuv_target_work": "TARGET_WORK",
@@ -30,7 +31,8 @@ PINS = {
 LOCALISATION = "e78d15a0db30585363ff8e4363e07c20d72c1c45"
 REQUIRED = {"pow_tests", "amount_tests", "arith_uint256_tests", "feefrac_tests",
             "chain_tests", "skiplist_tests", "merkle_tests", "transaction_tests",
-            "native_cpu_mining_tests", "native_mainnet_mining_gate_tests", "test_bitcoin-qt"}
+            "native_cpu_mining_tests", "native_mainnet_mining_gate_tests", "test_bitcoin-qt",
+            "profundus_adapter_tests"}
 
 def capture(args, cwd=ROOT):
     return subprocess.check_output(args, cwd=cwd, text=True).strip()
@@ -105,7 +107,8 @@ def main():
             require(name,cmd)
         require("identity",["cmake","-P",ROOT/"programme/qualification/denzuve-profundus/identity_contract.cmake"])
         options=["-DCMAKE_BUILD_TYPE=Release","-DTAO_ENABLE_RANDOMX=ON",
-                 "-DDENZUVE_NATIVE_CPU_MINING=ON","-DENABLE_IPC=OFF","-DENABLE_WALLET=ON",
+                 "-DDENZUVE_NATIVE_CPU_MINING=ON","-DDENZUVE_ENABLE_QUANTUMSHIELD=ON",
+                 "-DENABLE_IPC=OFF","-DENABLE_WALLET=ON",
                  "-DBUILD_TESTS=ON","-DBUILD_GUI=ON","-DXNUVA_SHARED_LOCALISATION=ON","-DWITH_CCACHE=OFF"]
         if a.openssl_root:
             options.append("-DOPENSSL_ROOT_DIR="+str(a.openssl_root.resolve(strict=True)))
