@@ -67,6 +67,7 @@ private:
     uint64_t nBlockWeight;
     uint64_t nBlockTx;
     uint64_t nBlockSigOpsCost;
+    uint64_t m_profundus_fixture_work{0};
     CAmount nFees;
 
     // Chain context for the block
