@@ -54,4 +54,12 @@ No use of Aurzola genesis, wallet secrets or activation parameters. Mainnet stag
 
 Capture immutable source and dependency identity, binary checksums, inventory, logs, chain anchors, wallet reconciliation (redacted), restart evidence and release-gate disposition. Retain all failures; distinguish candidate evidence from release approval. A single campaign can contain multiple sequential phases and use the same binaries; it does not remove the mandatory sustained operation gate.
 
-This document is a handover plan, not an executable runner. Create the exact campaign command and resource limits against the frozen source and actual T620 inventory, once the implementation and current Aurzola workload permit. No local commands or live service changes were performed at preparation.
+The offline campaign runner is now staged as run_t620.py. It is not yet qualified or approved to run on T620. Once the implementation is frozen, verify the actual T620 toolchain, free RAM/disk and resource isolation, then use the exact frozen checkout as an unprivileged, non-service account. Example (substitute operator-approved variables, not live service paths):
+
+```bash
+python3 -B programme/qualification/denzuve-profundus/run_t620.py \
+  --expected-commit "$FULL_SHA" --output "$NEW_EVIDENCE_DIR" \
+  --jobs "$BUILD_JOBS" --test-jobs 1 --functional-jobs 1 --confirm-isolated
+```
+
+Native mining lifecycle fixtures have been staged from Aurzola with Denzuve-specific subsidy accounting and unconditional mainnet denial. Native tests are enabled only with the isolated adapter build option. The runner captures a single build, CTest inventory, JUnit results, standalone diagnostics, extended functional CSV and exact operator checksums. Skips require disposition, not automatic release approval. No actual network, legacy-wallet, production Quantum Shield, sustained-operation or treasury gate is closed by this runner. No local commands or live service changes were performed at preparation.
