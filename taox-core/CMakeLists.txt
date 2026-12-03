@@ -645,6 +645,12 @@ denzuve_shared_header(dzuv_transition Xnuva-PoW-Consensus-Transition "${XNUVA_PO
 denzuve_shared_header(dzuv_retarget Xnuva-Difficulty-Retarget-Arithmetic "${XNUVA_RETARGET_REVISION}" consensus/pow/retarget_arithmetic.h)
 denzuve_shared_header(dzuv_target_work Xnuva-PoW-Target-Chainwork "${XNUVA_TARGET_WORK_REVISION}" consensus/pow/target_work.h)
 
+denzuve_shared_header(dzuv_amount Xnuva-Atomic-Amount-Arithmetic "${XNUVA_AMOUNT_REVISION}" consensus/amount_arithmetic.h)
+denzuve_shared_header(dzuv_fee_ratio Xnuva-Fee-Ratio-Arithmetic "${XNUVA_FEE_RATIO_REVISION}" util/fee_ratio_arithmetic.h)
+denzuve_shared_header(dzuv_ancestry Xnuva-Blockchain-Ancestry "${XNUVA_ANCESTRY_REVISION}" chain/ancestry.h)
+denzuve_shared_header(dzuv_tx_structure Xnuva-Transaction-Structure "${XNUVA_TX_STRUCTURE_REVISION}" consensus/tx_structure.h)
+denzuve_shared_header(dzuv_merkle Xnuva-Merkle-Commitment "${XNUVA_MERKLE_REVISION}" consensus/merkle_reduction.h)
+
 add_subdirectory(src)
 
 include(Maintenance)
