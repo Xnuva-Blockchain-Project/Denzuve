@@ -63,3 +63,7 @@ python3 -B programme/qualification/denzuve-profundus/run_t620.py \
 ```
 
 Native mining lifecycle fixtures have been staged from Aurzola with Denzuve-specific subsidy accounting and unconditional mainnet denial. Native tests are enabled only with the isolated adapter build option. The runner captures a single build, CTest inventory, JUnit results, standalone diagnostics, extended functional CSV and exact operator checksums. Skips require disposition, not automatic release approval. No actual network, legacy-wallet, production Quantum Shield, sustained-operation or treasury gate is closed by this runner. No local commands or live service changes were performed at preparation.
+
+## D7b local readiness integration
+
+The pinned shared resilience controller is now consumed by the optional native CPU mining adapter. Its projection is explicitly restricted to exact Denzuve regtest identity; the fixture retains the pre-existing exemptions from live connectivity, IBD and wall-clock freshness. It does not assert peer corroboration or authorise recovery. Actual local loading, script validity, active/best-header agreement and parent identity are checked. The integrated campaign verifies the resolved resilience pin. Native build/runtime evidence remains pending; production resilience and mining controls are not implemented by this change.
