@@ -8,6 +8,8 @@
 #include <cstddef>
 #include <memory>
 #include <span>
+#include <stop_token>
+#include <stdexcept>
 
 class CBlockHeader;
 
@@ -33,11 +35,18 @@ private:
 
 // Optional full-memory RandomX V2 adapter for mining.
 // Ordinary block validation continues to use RandomXLightHasher.
+class MiningPreparationCancelled : public std::runtime_error {
+public:
+    MiningPreparationCancelled() : std::runtime_error("RandomX preparation cancelled") {}
+};
+
 class RandomXFullHasher {
 public:
     explicit RandomXFullHasher(
         std::span<const std::byte> seed_key,
         std::size_t worker_count = 1);
+    RandomXFullHasher(std::span<const std::byte> seed_key,
+                      std::size_t worker_count, std::stop_token stop);
     ~RandomXFullHasher();
 
     RandomXFullHasher(const RandomXFullHasher&) = delete;
