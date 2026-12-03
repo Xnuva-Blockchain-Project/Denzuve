@@ -624,6 +624,27 @@ endif()
 add_subdirectory(test)
 add_subdirectory(doc)
 
+# Use exact shared header packages without importing their standalone tests,
+# install rules or project-level cache settings.
+include(cmake/XnuvaModulePins.cmake)
+include(FetchContent)
+function(denzuve_shared_header name repo revision header)
+  FetchContent_Declare(${name}
+    GIT_REPOSITORY https://github.com/Xnuva-Blockchain-Project/${repo}.git
+    GIT_TAG ${revision}
+    GIT_SHALLOW FALSE
+    SOURCE_SUBDIR denzuve-header-only)
+  FetchContent_MakeAvailable(${name})
+  FetchContent_GetProperties(${name} SOURCE_DIR module_source)
+  if(NOT EXISTS "${module_source}/include/${header}")
+    message(FATAL_ERROR "Missing pinned shared header: ${header}")
+  endif()
+  target_include_directories(core_interface INTERFACE "${module_source}/include")
+endfunction()
+denzuve_shared_header(dzuv_transition Xnuva-PoW-Consensus-Transition "${XNUVA_POW_TRANSITION_REVISION}" consensus/pow/transition.h)
+denzuve_shared_header(dzuv_retarget Xnuva-Difficulty-Retarget-Arithmetic "${XNUVA_RETARGET_REVISION}" consensus/pow/retarget_arithmetic.h)
+denzuve_shared_header(dzuv_target_work Xnuva-PoW-Target-Chainwork "${XNUVA_TARGET_WORK_REVISION}" consensus/pow/target_work.h)
+
 add_subdirectory(src)
 
 include(Maintenance)
