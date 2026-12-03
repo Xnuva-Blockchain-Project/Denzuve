@@ -1,0 +1,62 @@
+name: Denzuve Profundus candidate
+on:
+  push:
+    branches: [development/denzuve-profundus]
+    paths:
+      - 'taox-core/**'
+      - '.github/workflows/denzuve-profundus.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: denzuve-profundus-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  randomx:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 45
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake pkgconf python3 libevent-dev libboost-dev libsqlite3-dev libssl-dev
+          cmake --version
+          c++ --version
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify source and configure
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git rev-parse HEAD
+          cmake -S taox-core -B /tmp/dzuv-build -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
+          grep -Fx 'TAO_ENABLE_RANDOMX:BOOL=ON' /tmp/dzuv-build/CMakeCache.txt
+          test "$(git -C /tmp/dzuv-build/_deps/taox_shared_randomx_foundation-src rev-parse HEAD)" = "$(sed -n 's/^set(XNUVA_RANDOMX_REVISION "\([0-9a-f]*\)")$/\1/p' taox-core/cmake/XnuvaModulePins.cmake)"
+      - name: Build and execute exact RandomX adapter targets
+        run: |
+          cmake --build /tmp/dzuv-build --parallel 2 --target tao-randomx-selftest tao-randomx-wrong-seed-test
+          find /tmp/dzuv-build -type f -name tao-randomx-selftest -print
+          for name in tao-randomx-selftest tao-randomx-wrong-seed-test; do
+            binary="$(find /tmp/dzuv-build -type f -name "$name" -print)"
+            test -n "$binary"
+            test -x "$binary"
+            "$binary"
+          done
+      - name: Build candidate daemon and native regression executable
+        run: |
+          cmake --build /tmp/dzuv-build --parallel 2 --target bitcoind test_bitcoin
+          test -x /tmp/dzuv-build/bin/denzuved
+          /tmp/dzuv-build/bin/denzuved --version | tee /tmp/dzuv-version.txt
+          grep -F '0.9.0-profundus-dev' /tmp/dzuv-version.txt
+      - name: Execute affected native tests
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+          args = ['ctest', '--test-dir', '/tmp/dzuv-build', '-R', '^(pow_tests|amount_tests)$']
+          names = [t['name'] for t in json.loads(subprocess.check_output(args + ['--show-only=json-v1']))['tests']]
+          if sorted(names) != ['amount_tests', 'pow_tests']:
+              raise SystemExit(f'Unexpected inventory: {names}')
+          subprocess.run(args + ['--output-on-failure', '--no-tests=error'], check=True)
+          PY
+          echo 'Candidate smoke only: no live-network or production qualification claimed.'
