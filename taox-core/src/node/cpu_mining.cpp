@@ -167,7 +167,15 @@ public:
         if (stop.stop_requested() || !MiningReady(context)) return Submission::stale;
         const auto id=block.GetHash();
         const CAmount coinbase_value=block.vtx.at(0)->GetValueOut();
-        if (!chain.ProcessNewBlock(std::make_shared<const CBlock>(std::move(block)),true,false,nullptr))
+        {
+            LOCK(cs_main);
+            const auto* tip = chain.ActiveChain().Tip();
+            if (!tip || tip->GetBlockHash() != block.hashPrevBlock) return Submission::stale;
+        }
+        // The local proof was independently checked above. The existing
+        // ProcessNewBlock path still performs contextual consensus validation.
+        if (!chain.ProcessNewBlock(std::make_shared<const CBlock>(std::move(block)),
+                                   /*force_processing=*/true, /*min_pow_checked=*/true, nullptr))
             return Submission::rejected;
         LOCK(cs_main);
         auto* tip=chain.ActiveChain().Tip();
