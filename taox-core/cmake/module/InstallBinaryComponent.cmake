@@ -14,16 +14,8 @@ function(install_binary_component component)
   )
   set(target_name ${component})
 
-  # Denzuve executable filenames.
-  # Preserve internal target identifiers.
-  set(output_name ${target_name})
-  if(target_name STREQUAL "bitcoin")
-    set(output_name "denzuve")
-  elseif(target_name STREQUAL "bitcoind")
-    set(output_name "denzuved")
-  elseif(target_name MATCHES "^bitcoin-(cli|qt|wallet|tx|util|node|gui|chainstate)$")
-    string(REGEX REPLACE "^bitcoin-" "denzuve-" output_name "${target_name}")
-  endif()
+  # Resolve public filenames through the currency manifest.
+  xnuva_binary_name("${target_name}" output_name)
 
   if(NOT output_name STREQUAL target_name)
     set_target_properties(${target_name} PROPERTIES OUTPUT_NAME "${output_name}")
