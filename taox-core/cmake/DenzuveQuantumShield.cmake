@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+# Development-only native adapter. No consensus or wallet activation.
+include(FetchContent)
+find_package(OpenSSL 3.5 REQUIRED COMPONENTS Crypto)
+FetchContent_Declare(denzuve_quantumshield_reference
+  GIT_REPOSITORY https://github.com/Xnuva-Blockchain-Project/Aurzola.git
+  GIT_TAG ${XNUVA_QUANTUMSHIELD_REFERENCE_REVISION}
+  GIT_SHALLOW FALSE
+  SOURCE_SUBDIR denzuve-headers-only)
+FetchContent_MakeAvailable(denzuve_quantumshield_reference)
+FetchContent_GetProperties(denzuve_quantumshield_reference SOURCE_DIR qs_source)
+set(qs_modules "${qs_source}/programme/modules")
+
+function(denzuve_qs_library target directory source)
+  add_library(${target} STATIC "${qs_modules}/${directory}/${source}")
+  target_compile_features(${target} PUBLIC cxx_std_20)
+  target_include_directories(${target} PUBLIC "${qs_modules}/${directory}")
+  target_link_libraries(${target} PRIVATE core_interface OpenSSL::Crypto)
+endfunction()
+denzuve_qs_library(profundus_pq_provider profundus-pq-provider provider.cpp)
+denzuve_qs_library(profundus_protected_tx profundus-protected-tx protected_tx.cpp)
+denzuve_qs_library(profundus_validation profundus-validation validation.cpp)
+target_link_libraries(profundus_validation PUBLIC profundus_pq_provider profundus_protected_tx secp256k1)
+target_sources(bitcoin_node PRIVATE node/profundus_adapter.cpp)
+target_link_libraries(bitcoin_node PRIVATE profundus_validation)
+# Key generation/signing is available only to the isolated test below.
+if(BUILD_TESTS)
+  denzuve_qs_library(profundus_wallet_keys profundus-wallet-keys wallet_keys.cpp)
+  target_link_libraries(profundus_wallet_keys PUBLIC profundus_validation)
+endif()
