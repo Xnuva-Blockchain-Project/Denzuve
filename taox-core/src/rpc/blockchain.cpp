@@ -29,6 +29,9 @@
 #include <net_processing.h>
 #include <node/blockstorage.h>
 #include <node/context.h>
+#ifdef DENZUVE_ENABLE_QUANTUMSHIELD
+#include <provider.hpp>
+#endif
 #include <node/transaction.h>
 #include <node/utxo_snapshot.h>
 #include <node/warnings.h>
@@ -3494,10 +3497,85 @@ return RPCHelpMan{
 }
 
 
+// Read-only versioned status for operators and external consumers. Candidate
+// integration is distinct from production activation; this RPC changes neither.
+static RPCHelpMan getquantumshieldinfo()
+{
+    return RPCHelpMan{"getquantumshieldinfo",
+        "Returns Quantum Shield candidate capability and activation status at the current chain tip. No wallet balance or key material is returned.\n",
+        {},
+        RPCResult{RPCResult::Type::OBJ, "", "", {
+            {RPCResult::Type::STR, "status", "Production integration status (legacy compatibility field)"},
+            {RPCResult::Type::NUM, "schema_version", "Status response schema version"},
+            {RPCResult::Type::STR, "chain", "Current chain"},
+            {RPCResult::Type::NUM, "blocks", "Active chain height"},
+            {RPCResult::Type::STR_HEX, "bestblockhash", "Active chain tip (zero if absent)"},
+            {RPCResult::Type::BOOL, "candidate_native_paths_built", "Whether the candidate native validation and mining paths are compiled"},
+            {RPCResult::Type::BOOL, "candidate_wallet_built", "Whether the candidate wallet bridge is compiled"},
+            {RPCResult::Type::BOOL, "fixture_enforcement_enabled", "Disposable internal regtest fixture enforcement only"},
+            {RPCResult::Type::STR, "activation_status", "Production activation status"},
+            {RPCResult::Type::BOOL, "legacy_outputs_protected", "Whether existing ordinary wallet outputs acquire hybrid protection automatically"},
+            {RPCResult::Type::BOOL, "candidate_modules_built", "Whether the candidate modules are included in this build"},
+            {RPCResult::Type::BOOL, "provider_available", "Whether the candidate ML-DSA provider is available locally (not a self-test or approval)"},
+            {RPCResult::Type::BOOL, "consensus_integrated", "Whether production Quantum Shield consensus is active"},
+            {RPCResult::Type::BOOL, "protected_receiving_enabled", "Whether this build supports protected receiving"},
+            {RPCResult::Type::BOOL, "protected_spending_enabled", "Whether this build supports protected spending"},
+            {RPCResult::Type::STR, "notice", "Important limitation of this development build"},
+        }},
+        RPCExamples{HelpExampleCli("getquantumshieldinfo", "") + HelpExampleRpc("getquantumshieldinfo", "")},
+        [](const RPCHelpMan&, const JSONRPCRequest& request) -> UniValue {
+            auto& chainman=EnsureAnyChainman(request.context);
+            UniValue result{UniValue::VOBJ};
+            result.pushKV("status", "not_integrated");
+            result.pushKV("schema_version", 1);
+            {
+                LOCK(cs_main);
+                const auto* tip=chainman.ActiveChainstate().m_chain.Tip();
+                result.pushKV("chain",chainman.GetParams().GetChainTypeString());
+                result.pushKV("blocks",tip?tip->nHeight:-1);
+                result.pushKV("bestblockhash",tip?tip->GetBlockHash().GetHex():uint256{}.GetHex());
+                result.pushKV("fixture_enforcement_enabled",
+                    chainman.GetParams().GetChainType()==ChainType::REGTEST &&
+                    chainman.m_options.profundus_regtest_enforcement);
+            }
+            result.pushKV("activation_status","not_configured");
+            result.pushKV("legacy_outputs_protected",false);
+#ifdef DENZUVE_ENABLE_QUANTUMSHIELD
+            result.pushKV("candidate_native_paths_built",true);
+#else
+            result.pushKV("candidate_native_paths_built",false);
+#endif
+            // Wallet bridge is linked into the test executable only.
+            result.pushKV("candidate_wallet_built",false);
+
+#ifdef DENZUVE_ENABLE_QUANTUMSHIELD
+            result.pushKV("candidate_modules_built", true);
+            bool provider_available{false};
+            try {
+                const profundus::pq::Provider provider;
+                provider_available = provider.ready();
+            } catch (...) {
+                // Availability probe only; do not misreport an exception as readiness.
+            }
+            result.pushKV("provider_available", provider_available);
+#else
+            result.pushKV("candidate_modules_built", false);
+            result.pushKV("provider_available", false);
+#endif
+            result.pushKV("consensus_integrated", false);
+            result.pushKV("protected_receiving_enabled", false);
+            result.pushKV("protected_spending_enabled", false);
+            result.pushKV("notice", "Production Quantum Shield activation is not configured. Candidate fixture support does not protect existing wallet outputs or enable protected receiving or spending.");
+            return result;
+        }
+    };
+}
+
 void RegisterBlockchainRPCCommands(CRPCTable& t)
 {
     static const CRPCCommand commands[]{
         {"blockchain", &getblockchaininfo},
+        {"blockchain", &getquantumshieldinfo},
         {"blockchain", &getchaintxstats},
         {"blockchain", &getblockstats},
         {"blockchain", &getbestblockhash},
