@@ -24,7 +24,7 @@ int main()
         header.nBits = 0x207fffff;
         header.nNonce = 1;
 
-        const uint256 expected_block{
+        constexpr uint256 expected_block{
             "194b97ca6382447b00dc5cbee88f36675adcfdc5132bdb0b80c4c50e6f1b558e"};
 
         if (header.GetHash() != expected_block) {
@@ -34,7 +34,7 @@ int main()
 
         const uint256 correct_seed = header.hashPrevBlock;
 
-        const uint256 wrong_seed{
+        constexpr uint256 wrong_seed{
             "abe1547eb376d48c9f0bf14308b7656d188248629c6b84ac148b97983d4c6e4a"};
 
         const std::span<const unsigned char> correct_bytes{
