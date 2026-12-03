@@ -89,10 +89,11 @@ option(TAO_ENABLE_RANDOMX
 )
 if(TAO_ENABLE_RANDOMX)
   include(FetchContent)
-  # Keep this exact audited commit until tests justify a controlled update.
+  include("${CMAKE_CURRENT_LIST_DIR}/../cmake/XnuvaModulePins.cmake")
+  # Keep the centrally recorded revision until tests justify an update.
   FetchContent_Declare(taox_shared_randomx_foundation
     GIT_REPOSITORY https://github.com/Xnuva-Blockchain-Project/Xnuva-RandomX-Engine.git
-    GIT_TAG 546a21488dc3a03588094b4e9bdff6535534bcef
+    GIT_TAG ${XNUVA_RANDOMX_REVISION}
     GIT_SHALLOW FALSE
   )
   FetchContent_MakeAvailable(taox_shared_randomx_foundation)
