@@ -1,11 +1,10 @@
-# Denzuve Core (DZUV)
+# Denzuve Profundus (DZUV)
 
 Part of the XNUVA Blockchain Project.
 
 ## DEVELOPMENT STATUS — EXPERIMENTAL
 
-This repository contains the ongoing modernisation of
-the historical TAO Revival cryptocurrency.
+Denzuve Profundus is the next independent modernisation programme for Denzuve Core (DZUV), the continuation of the historical TAO Revival cryptocurrency. It shares reusable XNUVA engineering modules with Aurzola Profundus, but is a separate chain, software integration and release qualification programme.
 
 The software is not yet approved for production use,
 public mainnet deployment or mining with real funds.
@@ -59,9 +58,11 @@ for provenance and compatibility analysis.
 
 Active development branch:
 
-`development/denzuve-modernisation`
+`development/denzuve-profundus`
 
-The preceding `modernisation/denzuve-transition-release-1` branch and `v0.9.0-alpha` tag are retained unchanged. The new programme begins at commit `80e9c95592f1bc06565ce192aeba7f28edce1a49` and adopts shared XNUVA modules through separately reviewed, immutable revisions. Aurzola-specific consensus parameters must not be imported.
+The initial `development/denzuve-modernisation` branch is retained as a superseded development checkpoint; new work belongs on the Profundus branch.
+
+The preceding `modernisation/denzuve-transition-release-1` branch and `v0.9.0-alpha` tag are retained unchanged. The Denzuve Profundus programme begins at commit `80e9c95592f1bc06565ce192aeba7f28edce1a49` and adopts shared XNUVA modules through separately reviewed, immutable revisions. Aurzola-specific consensus parameters must not be imported.
 
 The main branch is an experimental development baseline,
 not a production release.
