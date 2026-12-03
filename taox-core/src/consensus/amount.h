@@ -7,12 +7,13 @@
 #ifndef BITCOIN_CONSENSUS_AMOUNT_H
 #define BITCOIN_CONSENSUS_AMOUNT_H
 
+#include <consensus/amount_arithmetic.h>
 #include <cstdint>
 
-/** Amount in satoshis (Can be negative) */
-typedef int64_t CAmount;
+/** Signed amount in Princeps (can be negative). */
+using CAmount = xnuva::amount::AtomicAmount;
 
-/** The amount of atomic units in one TAO. */
+/** The amount of atomic units in one DZUV. */
 static constexpr CAmount COIN = 100000000;
 
 /** No amount larger than this (in satoshi) is valid.
@@ -25,6 +26,6 @@ static constexpr CAmount COIN = 100000000;
  * for the creation of coins out of thin air modification could lead to a fork.
  * */
 static constexpr CAmount MAX_MONEY = 21000000 * COIN;
-inline bool MoneyRange(const CAmount& nValue) { return (nValue >= 0 && nValue <= MAX_MONEY); }
+inline bool MoneyRange(const CAmount& nValue) { return xnuva::amount::InRange(nValue, MAX_MONEY); }
 
 #endif // BITCOIN_CONSENSUS_AMOUNT_H
