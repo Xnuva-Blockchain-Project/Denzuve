@@ -139,6 +139,10 @@ add_executable(test_bitcoin
   versionbits_tests.cpp
 )
 
+if(DENZUVE_NATIVE_CPU_MINING)
+  target_sources(test_bitcoin PRIVATE native_cpu_mining_tests.cpp)
+endif()
+
 include(TargetDataSources)
 target_json_data_sources(test_bitcoin
   data/base58_encode_decode.json
