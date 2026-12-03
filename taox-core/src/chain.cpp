@@ -4,6 +4,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <chain.h>
+#include <chain/ancestry.h>
 #include <consensus/pow/target_work.h>
 #include <tinyformat.h>
 #include <util/check.h>
@@ -26,21 +27,8 @@ void CChain::SetTip(CBlockIndex& block)
 
 std::vector<uint256> LocatorEntries(const CBlockIndex* index)
 {
-    int step = 1;
-    std::vector<uint256> have;
-    if (index == nullptr) return have;
-
-    have.reserve(32);
-    while (index) {
-        have.emplace_back(index->GetBlockHash());
-        if (index->nHeight == 0) break;
-        // Exponentially larger steps back, plus the genesis block.
-        int height = std::max(index->nHeight - step, 0);
-        // Use skiplist.
-        index = index->GetAncestor(height);
-        if (have.size() > 10) step *= 2;
-    }
-    return have;
+    return xnuva::chain::LocatorEntries<uint256>(
+        index, [](const CBlockIndex& entry) { return entry.GetBlockHash(); });
 }
 
 CBlockLocator GetLocator(const CBlockIndex* index)
@@ -67,45 +55,9 @@ CBlockIndex* CChain::FindEarliestAtLeast(int64_t nTime, int height) const
     return (lower == vChain.end() ? nullptr : *lower);
 }
 
-/** Turn the lowest '1' bit in the binary representation of a number into a '0'. */
-int static inline InvertLowestOne(int n) { return n & (n - 1); }
-
-/** Compute what height to jump back to with the CBlockIndex::pskip pointer. */
-int static inline GetSkipHeight(int height) {
-    if (height < 2)
-        return 0;
-
-    // Determine which height to jump back to. Any number strictly lower than height is acceptable,
-    // but the following expression seems to perform well in simulations (max 110 steps to go back
-    // up to 2**18 blocks).
-    return (height & 1) ? InvertLowestOne(InvertLowestOne(height - 1)) + 1 : InvertLowestOne(height);
-}
-
 const CBlockIndex* CBlockIndex::GetAncestor(int height) const
 {
-    if (height > nHeight || height < 0) {
-        return nullptr;
-    }
-
-    const CBlockIndex* pindexWalk = this;
-    int heightWalk = nHeight;
-    while (heightWalk > height) {
-        int heightSkip = GetSkipHeight(heightWalk);
-        int heightSkipPrev = GetSkipHeight(heightWalk - 1);
-        if (pindexWalk->pskip != nullptr &&
-            (heightSkip == height ||
-             (heightSkip > height && !(heightSkipPrev < heightSkip - 2 &&
-                                       heightSkipPrev >= height)))) {
-            // Only follow pskip if pprev->pskip isn't better than pskip->pprev.
-            pindexWalk = pindexWalk->pskip;
-            heightWalk = heightSkip;
-        } else {
-            assert(pindexWalk->pprev);
-            pindexWalk = pindexWalk->pprev;
-            heightWalk--;
-        }
-    }
-    return pindexWalk;
+    return xnuva::chain::GetAncestor(this, height);
 }
 
 CBlockIndex* CBlockIndex::GetAncestor(int height)
@@ -116,7 +68,7 @@ CBlockIndex* CBlockIndex::GetAncestor(int height)
 void CBlockIndex::BuildSkip()
 {
     if (pprev)
-        pskip = pprev->GetAncestor(GetSkipHeight(nHeight));
+        pskip = pprev->GetAncestor(xnuva::chain::GetSkipHeight(nHeight));
 }
 
 arith_uint256 GetBitsProof(uint32_t bits)
@@ -143,27 +95,9 @@ int64_t GetBlockProofEquivalentTime(const CBlockIndex& to, const CBlockIndex& fr
 
 /** Find the last common ancestor two blocks have.
  *  Both pa and pb must be non-nullptr. */
-const CBlockIndex* LastCommonAncestor(const CBlockIndex* pa, const CBlockIndex* pb) {
-    // First rewind to the last common height (the forking point cannot be past one of the two).
-    if (pa->nHeight > pb->nHeight) {
-        pa = pa->GetAncestor(pb->nHeight);
-    } else if (pb->nHeight > pa->nHeight) {
-        pb = pb->GetAncestor(pa->nHeight);
-    }
-    while (pa != pb) {
-        // Jump back until pa and pb have a common "skip" ancestor.
-        while (pa->pskip != pb->pskip) {
-            // This logic relies on the property that equal-height blocks have equal-height skip
-            // pointers.
-            Assume(pa->nHeight == pb->nHeight);
-            Assume(pa->pskip->nHeight == pb->pskip->nHeight);
-            pa = pa->pskip;
-            pb = pb->pskip;
-        }
-        // At this point, pa and pb are different, but have equal pskip. The forking point lies in
-        // between pa/pb on the one end, and pa->pskip/pb->pskip on the other end.
-        pa = pa->pprev;
-        pb = pb->pprev;
-    }
-    return pa;
+const CBlockIndex* LastCommonAncestor(const CBlockIndex* pa, const CBlockIndex* pb)
+{
+    return xnuva::chain::LastCommonAncestor(pa, pb, [](bool valid) {
+        Assume(valid);
+    });
 }
