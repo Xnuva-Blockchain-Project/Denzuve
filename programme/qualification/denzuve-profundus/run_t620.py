@@ -32,7 +32,7 @@ LOCALISATION = "e78d15a0db30585363ff8e4363e07c20d72c1c45"
 REQUIRED = {"pow_tests", "amount_tests", "arith_uint256_tests", "feefrac_tests",
             "chain_tests", "skiplist_tests", "merkle_tests", "transaction_tests",
             "native_cpu_mining_tests", "native_mainnet_mining_gate_tests", "test_bitcoin-qt",
-            "profundus_adapter_tests"}
+            "profundus_adapter_tests", "profundus_wallet_recovery_tests"}
 
 def capture(args, cwd=ROOT):
     return subprocess.check_output(args, cwd=cwd, text=True).strip()
