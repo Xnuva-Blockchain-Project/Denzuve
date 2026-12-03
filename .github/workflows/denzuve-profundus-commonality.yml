@@ -1,0 +1,48 @@
+name: Denzuve Profundus shared commonality
+on:
+  push:
+    branches: [development/denzuve-profundus-d6b-commonality]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dzuv-commonality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  commonality:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 50
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake pkgconf python3 libevent-dev libboost-dev libsqlite3-dev libssl-dev
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Configure and verify immutable dependencies
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          cmake -S taox-core -B /tmp/dzuv-common -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
+          pins=taox-core/cmake/XnuvaModulePins.cmake
+          for pair in 'dzuv_transition XNUVA_POW_TRANSITION_REVISION' 'dzuv_retarget XNUVA_RETARGET_REVISION' 'dzuv_target_work XNUVA_TARGET_WORK_REVISION' 'dzuv_amount XNUVA_AMOUNT_REVISION' 'dzuv_fee_ratio XNUVA_FEE_RATIO_REVISION' 'dzuv_ancestry XNUVA_ANCESTRY_REVISION' 'dzuv_tx_structure XNUVA_TX_STRUCTURE_REVISION' 'dzuv_merkle XNUVA_MERKLE_REVISION'; do
+            set -- $pair
+            revision="$(sed -n "s/^set($2 \"\([0-9a-f]*\)\")$/\1/p" "$pins")"
+            test "${#revision}" -eq 40
+            test "$(git -C "/tmp/dzuv-common/_deps/$1-src" rev-parse HEAD)" = "$revision"
+          done
+      - name: Build native test executable
+        run: cmake --build /tmp/dzuv-common --parallel 2 --target test_bitcoin
+      - name: Run targeted commonality tests
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+          expected={'amount_tests','feefrac_tests','skiplist_tests','merkle_tests','transaction_tests'}
+          args=['ctest','--test-dir','/tmp/dzuv-common','-R','^('+'|'.join(sorted(expected))+')$']
+          names=[t['name'] for t in json.loads(subprocess.check_output(args+['--show-only=json-v1']))['tests']]
+          if len(names)!=len(expected) or set(names)!=expected:
+              raise SystemExit(f'Unexpected regression inventory: {names}')
+          subprocess.run(args+['--output-on-failure','--no-tests=error'],check=True)
+          PY
+          echo 'Targeted native tests only; no historical replay or release qualification claim.'
