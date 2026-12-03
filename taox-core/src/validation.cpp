@@ -2316,6 +2316,16 @@ script_verify_flags GetBlockScriptFlags(const CBlockIndex& block_index, const Ch
     // switch time (2012), so P2SH applies to every valid TAO mainnet block.
     // Revival did not activate DERSIG/BIP66, CLTV/BIP65, CSV, SegWit or Taproot.
     (void)block_index;
+#ifdef DENZUVE_ENABLE_QUANTUMSHIELD
+    // Witness script verification is enabled only for the explicit,
+    // constructor-validated disposable protected regtest fixture.
+    if (chainman.m_options.profundus_regtest_enforcement &&
+        chainman.GetParams().GetChainType()==ChainType::REGTEST &&
+        chainman.GetConsensus().hashGenesisBlock==uint256{"3feecd2d848a559f804e7738b06cff4b9cfa64e274756854c2983918a89af1ec"} &&
+        chainman.GetConsensus().SegwitHeight==0) {
+        return SCRIPT_VERIFY_P2SH | SCRIPT_VERIFY_WITNESS;
+    }
+#endif
     (void)chainman;
     return SCRIPT_VERIFY_P2SH;
 }
