@@ -274,6 +274,19 @@ public:
     }
 };
 
+// Explicit witness-enabled disposable fixture. Ordinary regtest and mainnet
+// remain byte-for-byte unchanged.
+class DenzuveProtectedTestParams final : public CChainParams {
+public:
+    explicit DenzuveProtectedTestParams(const CChainParams& native)
+        : CChainParams(native)
+    {
+        Assert(native.GetChainType()==ChainType::REGTEST);
+        Assert(native.GetConsensus().hashGenesisBlock==uint256{"3feecd2d848a559f804e7738b06cff4b9cfa64e274756854c2983918a89af1ec"});
+        consensus.SegwitHeight=0;
+    }
+};
+
 } // namespace
 
 ChainTestingSetup::ChainTestingSetup(const ChainType chainType, TestOpts opts)
@@ -285,6 +298,14 @@ ChainTestingSetup::ChainTestingSetup(const ChainType chainType, TestOpts opts)
         m_test_chainparams =
             std::make_unique<DenzuveSnapshotTestParams>(
                 Params());
+    }
+
+    if (opts.profundus_regtest_enforcement) {
+        Assert(chainType==ChainType::REGTEST);
+        Assert(!opts.denzuve_snapshot_reference);
+        Assert(opts.coins_db_in_memory && opts.block_tree_db_in_memory);
+        Assert(!m_has_custom_datadir);
+        m_test_chainparams=std::make_unique<DenzuveProtectedTestParams>(Params());
     }
 
     const CChainParams& chainparams =
@@ -328,6 +349,7 @@ ChainTestingSetup::ChainTestingSetup(const ChainType chainType, TestOpts opts)
             // Use no worker threads while fuzzing to avoid non-determinism
             .worker_threads_num = EnableFuzzDeterminism() ? 0 : 2,
         };
+        chainman_opts.profundus_regtest_enforcement=opts.profundus_regtest_enforcement;
         if (opts.denzuve_ibd_work_fixture) {
             chainman_opts.minimum_chain_work =
                 arith_uint256{100};
