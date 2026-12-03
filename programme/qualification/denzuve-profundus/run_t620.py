@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[3]
 PINS = {
     "taox_shared_randomx_foundation": "RANDOMX",
     "denzuve_shared_mining": "MINING",
+    "denzuve_shared_resilience": "RESILIENCE",
     "dzuv_transition": "POW_TRANSITION",
     "dzuv_retarget": "RETARGET",
     "dzuv_target_work": "TARGET_WORK",
