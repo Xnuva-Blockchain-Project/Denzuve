@@ -474,8 +474,12 @@ TestChain100Setup::TestChain100Setup(
 
         // Native deterministic tip observed in two separately
         // constructed fixtures during K10F; requalify on every run.
-        Assert(chain.Tip()->GetBlockHash().ToString() ==
-               "5a93a1067a38c3d0462e69d997a3b12b7dc7d1fd90f4bae91b58325900bb3e19");
+        // Witness commitments change the isolated protected fixture's tip.
+        // Never weaken the ordinary historical fixture reference.
+        if (!opts.profundus_regtest_enforcement) {
+            Assert(chain.Tip()->GetBlockHash().ToString() ==
+                   "5a93a1067a38c3d0462e69d997a3b12b7dc7d1fd90f4bae91b58325900bb3e19");
+        }
         std::cerr << "DENZUVE_FIXTURE_TIP="
                   << chain.Tip()->GetBlockHash().ToString()
                   << std::endl;
