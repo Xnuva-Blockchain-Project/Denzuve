@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: MIT
+#include <node/cpu_mining.h>
+#include <chain.h>
+#include <chainparams.h>
+#include <consensus/merkle.h>
+#include <node/miner.h>
+#include <node/context.h>
+#include <net.h>
+#include <common/args.h>
+#include <util/time.h>
+#include <pow.h>
+#include <random.h>
+#include <rpc/blockchain.h>
+#include <script/script.h>
+#include <tao/consensus/pow_algorithm.h>
+#include <tao/crypto/randomx.h>
+#include <util/chaintype.h>
+#include <util/signalinterrupt.h>
+#include <validation.h>
+#include <xnuva/mining/engine.h>
+#include <atomic>
+#include <chrono>
+#include <stdexcept>
+#include <thread>
+#include <vector>
+
+namespace node {
+namespace {
+using namespace xnuva::mining;
+using namespace std::chrono_literals;
+using taox::consensus::PoWAlgorithm;
+using Clock = std::chrono::steady_clock;
+constexpr uint256 REGTEST_GENESIS{"3feecd2d848a559f804e7738b06cff4b9cfa64e274756854c2983918a89af1ec"};
+
+// Isolated local regtest only. Never infer recovery permission or bypass
+// the existing Denzuve mainnet block assembly interlock.
+bool MiningReady(NodeContext& node)
+{
+    if (!node.chainman || !node.args || node.chainman->m_interrupt) return false;
+    auto& chain = *node.chainman;
+    if (chain.GetParams().GetChainType() != ChainType::REGTEST ||
+        chain.GetConsensus().hashGenesisBlock != REGTEST_GENESIS) return false;
+    LOCK(cs_main);
+    const auto* tip = chain.ActiveChain().Tip();
+    return !chain.m_blockman.LoadingBlocks() && tip && tip->phashBlock &&
+        tip->IsValid(BLOCK_VALID_SCRIPTS) && tip == chain.m_best_header;
+}
+
+struct Candidate final : Work {
+    CBlock block;
+    std::optional<uint256> seed;
+    Clock::time_point created;
+};
+
+class NativeAdapter final : public Adapter {
+    ChainstateManager& chain;
+    NodeContext& context;
+    CScript reward;
+    unsigned threads;
+    std::shared_ptr<const Candidate> current;
+    std::optional<uint256> dataset_seed;
+    std::unique_ptr<tao::experimental::RandomXFullHasher> dataset;
+    std::atomic<CAmount> accepted_coinbase_value{0};
+public:
+    NativeAdapter(NodeContext& node, const CScript& script, unsigned count)
+        : chain(*node.chainman), context(node),
+          reward(script), threads(count) {}
+
+    CAmount rewards() const { return accepted_coinbase_value.load(); }
+
+    std::shared_ptr<const Work> acquire(std::optional<std::string> exhausted, std::stop_token stop) override
+    {
+        if (stop.stop_requested() || !MiningReady(context)) return {};
+        {
+            LOCK(cs_main);
+            auto* tip=chain.ActiveChain().Tip();
+            if (!tip) return {};
+            if (current && current->block.hashPrevBlock==tip->GetBlockHash() &&
+                (!exhausted || *exhausted!=current->id) && Clock::now()-current->created<10s)
+                return current;
+        }
+        current.reset();
+        BlockAssembler::Options options;
+        options.coinbase_output_script=reward;
+        options.include_dummy_extranonce=true;
+        ApplyArgsManOptions(*context.args,options);
+        auto t=BlockAssembler{chain.ActiveChainstate(),context.mempool.get(),options}.CreateNewBlock();
+        if (!t || stop.stop_requested() || chain.m_interrupt) return {};
+        auto next=std::make_shared<Candidate>();
+        next->block=t->block;
+        {
+            LOCK(cs_main);
+            auto* tip=chain.ActiveChain().Tip();
+            if (!tip || tip->GetBlockHash()!=next->block.hashPrevBlock) return {};
+            auto algorithm=taox::consensus::SelectPoWAlgorithm(tip->nHeight+1,chain.GetConsensus());
+            if (!algorithm) throw std::runtime_error("invalid mining algorithm");
+            next->algorithm=*algorithm==PoWAlgorithm::RandomX?"RandomX V2":"Scrypt";
+            if (*algorithm==PoWAlgorithm::RandomX) {
+                auto height=taox::consensus::RandomXSeedHeight(tip->nHeight+1,chain.GetConsensus());
+                if (!height || *height>tip->nHeight) throw std::runtime_error("invalid seed height");
+                auto* seed=tip->GetAncestor(static_cast<int>(*height));
+                if (!seed || !seed->phashBlock || !seed->IsValid(BLOCK_VALID_TREE)) throw std::runtime_error("invalid seed ancestor");
+                next->seed=seed->GetBlockHash();
+            }
+        }
+        // Change the coinbase extranonce for every new nonce search space.
+        auto random=GetRandHash();
+        CMutableTransaction coinbase{*next->block.vtx.at(0)};
+        coinbase.vin.at(0).scriptSig << std::vector<unsigned char>(random.begin(),random.end());
+        next->block.vtx[0]=MakeTransactionRef(std::move(coinbase));
+        next->block.hashMerkleRoot=BlockMerkleRoot(next->block);
+        next->block.nNonce=0;
+        next->block.fChecked=false;
+        next->block.m_checked_merkle_root=false;
+        next->block.m_checked_witness_commitment=false;
+        next->id=next->block.GetHash().GetHex();
+        if (next->seed!=dataset_seed) {
+            dataset.reset();
+            dataset_seed.reset();
+            if (next->seed) {
+                const std::span<const unsigned char> bytes{next->seed->data(),next->seed->size()};
+                try {
+                    dataset=std::make_unique<tao::experimental::RandomXFullHasher>(std::as_bytes(bytes),threads,stop);
+                } catch (const tao::experimental::MiningPreparationCancelled&) {
+                    if (stop.stop_requested()) return {};
+                    throw;
+                }
+                dataset_seed=next->seed;
+            }
+        }
+        if (stop.stop_requested() || !MiningReady(context)) return {};
+        {
+            LOCK(cs_main);
+            const auto* tip=chain.ActiveChain().Tip();
+            // Preparation can take time. Never publish a known stale job.
+            if (!tip || tip->GetBlockHash()!=next->block.hashPrevBlock) return {};
+        }
+        next->created=Clock::now();
+        current=next;
+        return next;
+    }
+
+    bool hash(const Work& work,std::uint32_t nonce,unsigned worker,std::stop_token stop) override
+    {
+        if (stop.stop_requested() || chain.m_interrupt) return false;
+        const auto& job=static_cast<const Candidate&>(work);
+        CBlockHeader header=static_cast<const CBlockHeader&>(job.block);
+        header.nNonce=nonce;
+        auto proof=job.seed?dataset->HashHeaderForWorker(worker,header):header.GetPoWHash();
+        return CheckProofOfWork(proof,header.nBits,chain.GetConsensus());
+    }
+
+    Submission submit(const Work& work,std::uint32_t nonce,std::stop_token stop) override
+    {
+        const auto& job=static_cast<const Candidate&>(work);
+        CBlock block=job.block;
+        block.nNonce=nonce;
+        if (stop.stop_requested() || !MiningReady(context)) return Submission::stale;
+        {
+            LOCK(cs_main);
+            auto* tip=chain.ActiveChain().Tip();
+            if (!tip || tip->GetBlockHash()!=block.hashPrevBlock) return Submission::stale;
+        }
+        auto proof=job.seed?tao::experimental::RandomXHeaderHashV2(block,*job.seed):block.GetPoWHash();
+        if (!CheckProofOfWork(proof,block.nBits,chain.GetConsensus()))
+            throw std::runtime_error("local proof mismatch");
+        if (stop.stop_requested() || !MiningReady(context)) return Submission::stale;
+        const auto id=block.GetHash();
+        const CAmount coinbase_value=block.vtx.at(0)->GetValueOut();
+        {
+            LOCK(cs_main);
+            const auto* tip = chain.ActiveChain().Tip();
+            if (!tip || tip->GetBlockHash() != block.hashPrevBlock) return Submission::stale;
+        }
+        // The local proof was independently checked above. The existing
+        // ProcessNewBlock path still performs contextual consensus validation.
+        if (!chain.ProcessNewBlock(std::make_shared<const CBlock>(std::move(block)),
+                                   /*force_processing=*/true, /*min_pow_checked=*/true, nullptr))
+            return Submission::rejected;
+        LOCK(cs_main);
+        auto* tip=chain.ActiveChain().Tip();
+        if (!tip || tip->GetBlockHash()!=id) return Submission::stale;
+        accepted_coinbase_value.fetch_add(coinbase_value);
+        return Submission::accepted;
+    }
+};
+}
+
+bool CpuMiningReady(NodeContext& node) { return MiningReady(node); }
+
+std::optional<CpuMiningNetworkStatus> GetCpuMiningNetworkStatus(NodeContext& node)
+{
+    if (!node.chainman) return std::nullopt;
+    TRY_LOCK(cs_main, lock);
+    if (!lock) return std::nullopt;
+    const auto* tip=node.chainman->ActiveChain().Tip();
+    if (!tip) return std::nullopt;
+    return CpuMiningNetworkStatus{tip->nHeight, GetDifficulty(*tip),
+        GetBlockSubsidy(tip->nHeight+1,node.chainman->GetConsensus())};
+}
+
+struct CpuMiningSession::Impl {
+    std::shared_ptr<NativeAdapter> adapter;
+    Engine engine;
+    std::jthread stopper;
+    std::atomic<bool> stopping{false};
+    std::atomic<bool> finished{false};
+};
+
+CpuMiningSession::CpuMiningSession(NodeContext& node,const CScript& reward,unsigned threads)
+    : m_impl(std::make_unique<Impl>())
+{
+    if (!MiningReady(node) || reward.empty() || threads<1 || threads>16)
+        throw std::runtime_error("CPU mining candidate requires exact Denzuve regtest, ready node and reward destination");
+    m_impl->adapter=std::make_shared<NativeAdapter>(node,reward,threads);
+    m_impl->engine.start(m_impl->adapter,{threads,32,250ms});
+}
+CpuMiningSession::~CpuMiningSession()
+{
+    if (m_impl->stopper.joinable()) m_impl->stopper.join();
+    else m_impl->engine.stop();
+}
+void CpuMiningSession::requestStop()
+{
+    if (m_impl->stopping.exchange(true)) return;
+    auto* p=m_impl.get();
+    try {
+        p->stopper=std::jthread([p]{
+            p->engine.stop();
+            p->finished.store(true);
+        });
+    } catch (...) {
+        p->stopping.store(false);
+        throw;
+    }
+}
+CpuMiningStatus CpuMiningSession::status() const
+{
+    auto s=m_impl->engine.status();
+    CpuMiningStatus result;
+    switch(s.state) {
+        case State::stopped: result.state="Stopped"; break;
+        case State::starting: result.state="Preparing"; break;
+        case State::waiting: result.state="Waiting"; break;
+        case State::hashing: result.state="Mining"; break;
+        case State::faulted: result.state="Mining error"; break;
+    }
+    result.algorithm=s.algorithm;
+    result.hashes=s.hashes;
+    result.accepted=s.accepted;
+    result.rejected=s.rejected;
+    result.stale=s.stale;
+    result.accepted_coinbase_value=m_impl->adapter->rewards();
+    result.hashes_per_second=s.hashes_per_second;
+    result.stopping=m_impl->stopping.load();
+    result.finished=m_impl->finished.load() || s.state==State::faulted;
+    return result;
+}
+}

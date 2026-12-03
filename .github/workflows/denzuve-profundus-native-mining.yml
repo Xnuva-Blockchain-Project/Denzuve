@@ -1,0 +1,34 @@
+name: Denzuve Profundus native mining candidate
+on:
+  push:
+    branches: [development/denzuve-profundus-d4-native]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dzuv-native-mining-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 45
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake pkgconf python3 libevent-dev libboost-dev libsqlite3-dev libssl-dev
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Configure isolated native adapter
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          cmake -S taox-core -B /tmp/dzuv-native -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DDENZUVE_NATIVE_CPU_MINING=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=OFF -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
+          grep -Fx 'DENZUVE_NATIVE_CPU_MINING:BOOL=ON' /tmp/dzuv-native/CMakeCache.txt
+          test "$(git -C /tmp/dzuv-native/_deps/denzuve_shared_mining-src rev-parse HEAD)" = "$(sed -n 's/^set(XNUVA_MINING_REVISION "\([0-9a-f]*\)")$/\1/p' taox-core/cmake/XnuvaModulePins.cmake)"
+      - name: Compile candidate node and shared engine
+        run: |
+          cmake --build /tmp/dzuv-native --parallel 2 --target bitcoin_node xnuva_mining
+          test -n "$(find /tmp/dzuv-native -name cpu_mining.cpp.o -print)"
+          echo 'Native adapter compilation only. No mining session or chain acceptance claimed.'

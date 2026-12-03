@@ -1,5 +1,5 @@
 // TaoX experimental adapter around the pinned shared RandomX V2 foundation.
-// No consensus activation, miner or production network code calls this module.
+// Used by the existing contextual PoW adapter; mainnet RandomX remains disabled.
 // The shared engine returns RAW bytes: preserve them without endianness reversal.
 #include <tao/crypto/randomx.h>
 
@@ -108,6 +108,11 @@ struct RandomXFullHasher::Impl {
         : engine(seed_key, worker_count)
     {
     }
+
+    Impl(std::span<const std::byte> seed_key, std::size_t worker_count,
+         std::stop_token stop)
+        : engine(seed_key, worker_count,
+                 xnuva::randomx_foundation::MiningMode::portable, stop) {}
 };
 
 RandomXFullHasher::RandomXFullHasher(
@@ -115,6 +120,14 @@ RandomXFullHasher::RandomXFullHasher(
     std::size_t worker_count)
     : m_impl(std::make_unique<Impl>(seed_key, worker_count))
 {
+}
+
+RandomXFullHasher::RandomXFullHasher(std::span<const std::byte> seed_key,
+                                    std::size_t worker_count, std::stop_token stop)
+try : m_impl(std::make_unique<Impl>(seed_key, worker_count, stop))
+{
+} catch (const xnuva::randomx_foundation::PreparationCancelled&) {
+    throw MiningPreparationCancelled{};
 }
 
 RandomXFullHasher::~RandomXFullHasher() = default;

@@ -18,3 +18,8 @@ set(XNUVA_FEE_RATIO_REVISION "92035486797f1a3a95850db610d45663dc877ee2")
 set(XNUVA_ANCESTRY_REVISION "29d6f59c9948460068421066cd9802359dd5e3d3")
 set(XNUVA_TX_STRUCTURE_REVISION "ffe41e3f192659cba361d9f80c8d5b73f87d85f8")
 set(XNUVA_MERKLE_REVISION "1ca06017b4e6773e5cd6be22668e4781c8d82c14")
+
+# Temporary reference source for the four staged Profundus crypto modules.
+# The standalone QuantumShield repository is still research-only; do not
+# track a moving branch or treat this Aurzola snapshot as Denzuve consensus.
+set(XNUVA_QUANTUMSHIELD_REFERENCE_REVISION "ce208f007423e7e5b3361796c6b9f96e65bb29df")

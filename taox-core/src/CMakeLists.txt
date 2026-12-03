@@ -343,6 +343,26 @@ target_link_libraries(bitcoin_node
     $<TARGET_NAME_IF_EXISTS:libevent::pthreads>
     $<TARGET_NAME_IF_EXISTS:USDT::headers>
 )
+# Optional Denzuve-only regtest native mining candidate.
+# No GUI/RPC entrypoint or mainnet mining permission is added here.
+option(DENZUVE_NATIVE_CPU_MINING "Build isolated regtest CPU mining adapter" OFF)
+if(DENZUVE_NATIVE_CPU_MINING)
+  if(NOT TAO_ENABLE_RANDOMX)
+    message(FATAL_ERROR "Native mining candidate requires pinned RandomX")
+  endif()
+  include(FetchContent)
+  set(XNUVA_MINING_TESTS OFF CACHE BOOL "" FORCE)
+  set(XNUVA_MINING_STANDALONE OFF CACHE BOOL "" FORCE)
+  set(XNUVA_MINING_RANDOMX_WORKER OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(denzuve_shared_mining
+    GIT_REPOSITORY https://github.com/Xnuva-Blockchain-Project/Xnuva-Mining-Module.git
+    GIT_TAG ${XNUVA_MINING_REVISION}
+    GIT_SHALLOW FALSE)
+  FetchContent_MakeAvailable(denzuve_shared_mining)
+  target_sources(bitcoin_node PRIVATE node/cpu_mining.cpp)
+  target_link_libraries(bitcoin_node PRIVATE xnuva::mining)
+endif()
+
 # RandomX must be linked into the actual node, not just
 # the standalone cryptographic self-test.
 if(TAO_ENABLE_RANDOMX)
