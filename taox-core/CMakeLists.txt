@@ -26,7 +26,9 @@ get_directory_property(precious_variables CACHE_VARIABLES)
 #=============================
 # Project / Package metadata
 #=============================
-set(CLIENT_NAME "Denzuve Core")
+include(cmake/XnuvaIdentity.cmake)
+xnuva_read_identity("${CMAKE_CURRENT_SOURCE_DIR}/localisation/identity/denzuve.json")
+set(CLIENT_NAME "${XNUVA_ID_application_name}")
 set(CLIENT_VERSION_MAJOR 31)
 set(CLIENT_VERSION_MINOR 1)
 set(CLIENT_VERSION_BUILD 0)
