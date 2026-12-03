@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Disposable native coins-view candidate; no protected output is mined or funded.
 #include <node/profundus_adapter.h>
+#include <node/miner.h>
+#include <txmempool.h>
 #include <wallet_keys.hpp>
 #include <coins.h>
 #include <consensus/validation.h>
@@ -88,4 +90,113 @@ BOOST_AUTO_TEST_CASE(denzuve_native_coins_view)
     BOOST_CHECK(session.Stopped());
     BOOST_CHECK(coins.HaveCoin(point)); // the adapter never consumes the input
 }
+// Separate disposable witness-enabled fixture; never selects production rules.
+struct DenzuveProtectedSetup : TestChain100Setup {
+    DenzuveProtectedSetup()
+        : TestChain100Setup(ChainType::REGTEST,
+            TestOpts{.extra_args={"-acceptnonstdtxn=1"},.profundus_regtest_enforcement=true}) {}
+};
+
+BOOST_FIXTURE_TEST_CASE(connected_protected_candidate, DenzuveProtectedSetup)
+{
+    using namespace profundus;
+    auto& manager=*m_node.chainman;
+    auto& cs=manager.ActiveChainstate();
+    struct Secret {
+        std::array<std::uint8_t,32> bytes{};
+        ~Secret(){OPENSSL_cleanse(bytes.data(),bytes.size());}
+    } secret;
+    BOOST_REQUIRE(RAND_priv_bytes(secret.bytes.data(),32)==1);
+    const auto genesis=manager.GetConsensus().hashGenesisBlock;
+    BOOST_REQUIRE_EQUAL(genesis.GetHex(),"3feecd2d848a559f804e7738b06cff4b9cfa64e274756854c2983918a89af1ec");
+    BOOST_REQUIRE_EQUAL(manager.GetConsensus().SegwitHeight,0);
+    tx::Digest chain{};
+    std::copy(genesis.begin(),genesis.end(),chain.begin());
+    const auto pair=profundus::wallet::generate(chain,secret.bytes);
+    BOOST_REQUIRE(pair);
+    std::array<std::uint8_t,34> program_bytes{};
+    program_bytes[0]=0x52; program_bytes[1]=32;
+    std::copy(pair->public_pair.commitment.begin(),pair->public_pair.commitment.end(),program_bytes.begin()+2);
+    const CScript program(program_bytes.begin(),program_bytes.end());
+    const auto pubkey=coinbaseKey.GetPubKey();
+    const CScript destination=CScript{} << std::vector<unsigned char>(pubkey.begin(),pubkey.end()) << OP_CHECKSIG;
+    const auto cb=m_coinbase_txns.front();
+    const CAmount value=cb->vout[0].nValue-100000;
+    BOOST_REQUIRE(value>100000);
+    const auto funding=CreateValidTransaction({cb},{COutPoint(cb->GetHash(),0)},1,
+        {coinbaseKey},{CTxOut{value,program}},std::nullopt,std::nullopt).first;
+    const auto funded=CreateAndProcessBlock({funding},destination);
+    const COutPoint point(CTransaction(funding).GetHash(),0);
+    {
+        LOCK(cs_main);
+        BOOST_REQUIRE(cs.m_chain.Tip()->GetBlockHash()==funded.GetHash());
+        BOOST_REQUIRE(cs.CoinsTip().HaveCoin(point));
+    }
+    CMutableTransaction spend;
+    spend.version=2;
+    spend.vin.emplace_back(point);
+    spend.vin[0].nSequence=1;
+    spend.vout.emplace_back(value-100000,destination);
+    tx::Digest raw{},digest{},bound{};
+    const auto parent_hash=point.hash.ToUint256();
+    std::copy(parent_hash.begin(),parent_hash.end(),raw.begin());
+    const std::array inputs{tx::Prevout{raw,0,static_cast<std::uint64_t>(value),program_bytes,1}};
+    const std::array outputs{tx::Output{static_cast<std::uint64_t>(value-100000),
+        tx::Bytes(destination.data(),destination.size())}};
+    BOOST_REQUIRE(tx::transaction_commitment(chain,2,inputs,outputs,0,digest)==tx::Result::ok);
+    BOOST_REQUIRE(tx::spending_commitment(digest,0,1,bound)==tx::Result::ok);
+    const auto witness=profundus::wallet::sign_candidate(chain,pair->public_pair.commitment,
+        bound,secret.bytes,pair->encrypted);
+    BOOST_REQUIRE(witness);
+    const auto parsed=tx::parse_witness(*witness);
+    BOOST_REQUIRE(parsed);
+    for(const auto item:{parsed->classical_key,parsed->pq_key,parsed->classical_signature,parsed->pq_signature})
+        spend.vin[0].scriptWitness.stack.emplace_back(item.begin(),item.end());
+    auto corrupt=spend;
+    corrupt.vin[0].scriptWitness.stack[3][0]^=1;
+    const auto valid_tx=MakeTransactionRef(spend);
+    const auto invalid_tx=MakeTransactionRef(corrupt);
+    const COutPoint output(valid_tx->GetHash(),0);
+    const auto invalid=std::make_shared<const CBlock>(CreateBlock({corrupt},destination,cs));
+    const auto valid=std::make_shared<const CBlock>(CreateBlock({spend},destination,cs));
+    BOOST_REQUIRE(invalid->GetHash()!=valid->GetHash());
+    {
+        LOCK(cs_main);
+        const auto rejected=manager.ProcessTransaction(invalid_tx,false);
+        BOOST_REQUIRE(rejected.m_state.IsInvalid());
+        BOOST_CHECK_EQUAL(rejected.m_state.GetRejectReason(),"profundus-regtest-protected-rejected");
+        BOOST_CHECK(!m_node.mempool->exists(valid_tx->GetHash()));
+        const auto preview=manager.ProcessTransaction(valid_tx,true);
+        BOOST_REQUIRE_MESSAGE(preview.m_result_type==MempoolAcceptResult::ResultType::VALID,preview.m_state.ToString());
+        BOOST_CHECK(!m_node.mempool->exists(valid_tx->GetHash()));
+        const auto accepted=manager.ProcessTransaction(valid_tx,false);
+        BOOST_REQUIRE_MESSAGE(accepted.m_result_type==MempoolAcceptResult::ResultType::VALID,accepted.m_state.ToString());
+    }
+    node::BlockAssembler::Options options;
+    options.coinbase_output_script=destination;
+    options.include_dummy_extranonce=true;
+    const auto mined_template=node::BlockAssembler(cs,m_node.mempool.get(),options).CreateNewBlock();
+    BOOST_REQUIRE(mined_template);
+    BOOST_REQUIRE_EQUAL(mined_template->block.vtx.size(),2U);
+    BOOST_CHECK(mined_template->block.vtx[1]->GetWitnessHash()==valid_tx->GetWitnessHash());
+    (void)manager.ProcessNewBlock(invalid,true,true,nullptr);
+    {
+        LOCK(cs_main);
+        BOOST_CHECK(cs.m_chain.Tip()->GetBlockHash()==funded.GetHash());
+        BOOST_CHECK(cs.CoinsTip().HaveCoin(point));
+        BOOST_CHECK(!cs.CoinsTip().HaveCoin(output));
+        const auto* index=manager.m_blockman.LookupBlockIndex(invalid->GetHash());
+        BOOST_REQUIRE(index);
+        BOOST_CHECK((index->nStatus & BLOCK_FAILED_VALID)!=0);
+    }
+    BOOST_REQUIRE(manager.ProcessNewBlock(valid,true,true,nullptr));
+    {
+        LOCK(cs_main);
+        BOOST_REQUIRE(cs.m_chain.Tip()->GetBlockHash()==valid->GetHash());
+        BOOST_CHECK(!cs.CoinsTip().HaveCoin(point));
+        BOOST_CHECK(cs.CoinsTip().HaveCoin(output));
+        BOOST_CHECK(!m_node.mempool->exists(valid_tx->GetHash()));
+    }
+}
+
 BOOST_AUTO_TEST_SUITE_END()
