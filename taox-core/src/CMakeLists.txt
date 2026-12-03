@@ -486,6 +486,12 @@ if(BUILD_UTIL)
 endif()
 
 
+# Optional native Quantum Shield laboratory adapter; no production activation.
+option(DENZUVE_ENABLE_QUANTUMSHIELD "Build isolated native Quantum Shield candidate" OFF)
+if(DENZUVE_ENABLE_QUANTUMSHIELD)
+  include("${PROJECT_SOURCE_DIR}/cmake/DenzuveQuantumShield.cmake")
+endif()
+
 if(BUILD_GUI)
   add_subdirectory(qt)
 endif()
