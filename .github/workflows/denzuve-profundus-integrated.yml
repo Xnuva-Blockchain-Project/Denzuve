@@ -1,0 +1,85 @@
+name: Denzuve Profundus integrated qualification
+on:
+  push:
+    branches: [development/denzuve-profundus-d7-integrated]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dzuv-integrated-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+jobs:
+  integrated:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 60
+    steps:
+      - name: Install native and Qt dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake pkgconf python3 libevent-dev libboost-dev libsqlite3-dev libssl-dev qt6-base-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools libqrencode-dev
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify source and initialise localisation only
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git submodule update --init modules/localisation
+          test "$(git -C modules/localisation rev-parse HEAD)" = e78d15a0db30585363ff8e4363e07c20d72c1c45
+          test -z "$(git -C modules/localisation status --porcelain --untracked-files=all)"
+          cmake -P programme/qualification/denzuve-profundus/identity_contract.cmake
+      - name: Configure unified native candidate
+        run: |
+          cmake -S taox-core -B /tmp/dzuv-integrated -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DDENZUVE_NATIVE_CPU_MINING=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=ON -DXNUVA_SHARED_LOCALISATION=ON -DWITH_CCACHE=OFF
+          grep -Fx 'DENZUVE_NATIVE_CPU_MINING:BOOL=ON' /tmp/dzuv-integrated/CMakeCache.txt
+          grep -Fx 'XNUVA_SHARED_LOCALISATION:BOOL=ON' /tmp/dzuv-integrated/CMakeCache.txt
+      - name: Build unified daemon, GUI and regression targets once
+        run: |
+          cmake --build /tmp/dzuv-integrated --parallel 2 --target bitcoind bitcoin-cli bitcoin-qt test_bitcoin tao-randomx-selftest tao-randomx-wrong-seed-test
+          test -x /tmp/dzuv-integrated/bin/denzuved
+          test -x /tmp/dzuv-integrated/bin/denzuve-cli
+          test -x /tmp/dzuv-integrated/bin/denzuve-qt
+          /tmp/dzuv-integrated/bin/denzuved --version | grep -F '0.9.0-profundus-dev'
+          test -z "$(git -C modules/localisation status --porcelain --untracked-files=all)"
+          sha256sum /tmp/dzuv-integrated/bin/denzuve{d,-cli,-qt} 2>/dev/null || sha256sum /tmp/dzuv-integrated/bin/denzuved /tmp/dzuv-integrated/bin/denzuve-cli /tmp/dzuv-integrated/bin/denzuve-qt
+      - name: Test consolidated native boundaries
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+          expected={'amount_tests','feefrac_tests','chain_tests','skiplist_tests','merkle_tests','transaction_tests','pow_tests','arith_uint256_tests'}
+          args=['ctest','--test-dir','/tmp/dzuv-integrated','-R','^('+'|'.join(sorted(expected))+')$']
+          names=[t['name'] for t in json.loads(subprocess.check_output(args+['--show-only=json-v1']))['tests']]
+          if len(names)!=len(expected) or set(names)!=expected:
+              raise SystemExit(f'Unexpected inventory: {names}')
+          subprocess.run(args+['--output-on-failure','--no-tests=error'],check=True)
+          PY
+          for name in tao-randomx-selftest tao-randomx-wrong-seed-test; do
+            binary="$(find /tmp/dzuv-integrated -type f -name "$name" -print)"
+            test -x "$binary"
+            "$binary"
+          done
+          echo 'Native integration qualification only; no runtime CPU mining, mainnet or production Quantum Shield claim.'
+  quantumshield-contract:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 20
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake libssl-dev pkgconf
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify pinned reference and laboratory integration
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          revision="$(sed -n 's/^set(XNUVA_QUANTUMSHIELD_REFERENCE_REVISION "\([0-9a-f]*\)")$/\1/p' taox-core/cmake/XnuvaModulePins.cmake)"
+          test "${#revision}" -eq 40
+          git init /tmp/dzuv-qs-reference
+          git -C /tmp/dzuv-qs-reference fetch --depth 1 https://github.com/Xnuva-Blockchain-Project/Aurzola.git "$revision"
+          git -C /tmp/dzuv-qs-reference checkout --detach FETCH_HEAD
+          cmake -S programme/qualification/denzuve-quantumshield -B /tmp/dzuv-qs-build -DCMAKE_BUILD_TYPE=Release -DQUANTUMSHIELD_REFERENCE=/tmp/dzuv-qs-reference
+          cmake --build /tmp/dzuv-qs-build --parallel 2 --target denzuve_quantumshield_contract
+          ctest --test-dir /tmp/dzuv-qs-build -R '^denzuve\.quantumshield_chain_contract$' --output-on-failure --no-tests=error
