@@ -1,0 +1,48 @@
+name: Denzuve Profundus shared module contracts
+on:
+  push:
+    branches: [development/denzuve-profundus]
+    paths:
+      - 'programme/qualification/denzuve-profundus/**'
+      - 'taox-core/cmake/XnuvaModulePins.cmake'
+      - '.github/workflows/denzuve-profundus-modules.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dzuv-module-contracts-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch immutable shared module revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          pins=taox-core/cmake/XnuvaModulePins.cmake
+          fetch_module() {
+            local module="$1" variable="$2" dest="$3" revision
+            revision="$(sed -n "s/^set(${variable} \"\([0-9a-f]*\)\")$/\1/p" "$pins")"
+            [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+            git init "$dest"
+            git -C "$dest" fetch --depth 1 "https://github.com/Xnuva-Blockchain-Project/${module}.git" "$revision"
+            git -C "$dest" checkout --detach FETCH_HEAD
+            test "$(git -C "$dest" rev-parse HEAD)" = "$revision"
+          }
+          fetch_module Xnuva-Mining-Module XNUVA_MINING_REVISION /tmp/dzuv-mining
+          fetch_module Xnuva-Difficulty-Resilience XNUVA_RESILIENCE_REVISION /tmp/dzuv-resilience
+      - name: Verify Denzuve local policy contract
+        run: |
+          c++ -std=c++20 -Wall -Wextra -Werror -I /tmp/dzuv-resilience/include programme/qualification/denzuve-profundus/resilience_contract.cpp -o /tmp/dzuv-resilience-contract
+          /tmp/dzuv-resilience-contract
+      - name: Exercise isolated pinned mining engine
+        run: |
+          cmake -S /tmp/dzuv-mining -B /tmp/dzuv-mining-build -DCMAKE_BUILD_TYPE=Release -DXNUVA_MINING_TESTS=ON -DXNUVA_MINING_STANDALONE=OFF -DXNUVA_MINING_RANDOMX_WORKER=OFF
+          cmake --build /tmp/dzuv-mining-build --parallel 2 --target xnuva_mining_tests
+          ctest --test-dir /tmp/dzuv-mining-build -R '^xnuva_mining_tests$' --output-on-failure --no-tests=error
+          echo 'Isolated module and policy tests only; no integrated node or production qualification.'
