@@ -22,6 +22,7 @@ denzuve_qs_library(profundus_protected_tx profundus-protected-tx protected_tx.cp
 denzuve_qs_library(profundus_validation profundus-validation validation.cpp)
 target_link_libraries(profundus_validation PUBLIC profundus_pq_provider profundus_protected_tx secp256k1)
 target_sources(bitcoin_node PRIVATE node/profundus_adapter.cpp)
+target_compile_definitions(bitcoin_node PRIVATE DENZUVE_ENABLE_QUANTUMSHIELD=1)
 target_link_libraries(bitcoin_node PRIVATE profundus_validation)
 # Key generation/signing is available only to the isolated test below.
 if(BUILD_TESTS)
