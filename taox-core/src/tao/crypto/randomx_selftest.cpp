@@ -221,7 +221,7 @@ int main()
         header.nBits = 0x207fffff;
         header.nNonce = 0;
 
-        const uint256 seed{
+        constexpr uint256 seed{
             "2d95b3b13732ae491122eaacd12098b2"
             "97ddbb0180f0f6bdfaeee555be491aae"};
         if (header.GetHash() != seed) {
