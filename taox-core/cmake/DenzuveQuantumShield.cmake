@@ -6,6 +6,7 @@ FetchContent_Declare(denzuve_quantumshield_reference
   GIT_REPOSITORY https://github.com/Xnuva-Blockchain-Project/Aurzola.git
   GIT_TAG ${XNUVA_QUANTUMSHIELD_REFERENCE_REVISION}
   GIT_SHALLOW FALSE
+  GIT_SUBMODULES ""
   SOURCE_SUBDIR denzuve-headers-only)
 FetchContent_MakeAvailable(denzuve_quantumshield_reference)
 FetchContent_GetProperties(denzuve_quantumshield_reference SOURCE_DIR qs_source)
