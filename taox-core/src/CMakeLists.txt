@@ -359,6 +359,18 @@ if(DENZUVE_NATIVE_CPU_MINING)
     GIT_TAG ${XNUVA_MINING_REVISION}
     GIT_SHALLOW FALSE)
   FetchContent_MakeAvailable(denzuve_shared_mining)
+  # Local readiness only: header-only controller, no recovery permission.
+  FetchContent_Declare(denzuve_shared_resilience
+    GIT_REPOSITORY https://github.com/Xnuva-Blockchain-Project/Xnuva-Difficulty-Resilience.git
+    GIT_TAG ${XNUVA_RESILIENCE_REVISION}
+    GIT_SHALLOW FALSE
+    SOURCE_SUBDIR denzuve-header-only)
+  FetchContent_MakeAvailable(denzuve_shared_resilience)
+  FetchContent_GetProperties(denzuve_shared_resilience SOURCE_DIR resilience_source)
+  if(NOT EXISTS "${resilience_source}/include/xnuva/resilience/controller.h")
+    message(FATAL_ERROR "Missing pinned resilience controller")
+  endif()
+  target_include_directories(bitcoin_node PRIVATE "${resilience_source}/include")
   target_sources(bitcoin_node PRIVATE node/cpu_mining.cpp)
   target_link_libraries(bitcoin_node PRIVATE xnuva::mining)
 endif()
