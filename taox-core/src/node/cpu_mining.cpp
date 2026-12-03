@@ -18,6 +18,7 @@
 #include <util/signalinterrupt.h>
 #include <validation.h>
 #include <xnuva/mining/engine.h>
+#include <xnuva/resilience/controller.h>
 #include <atomic>
 #include <chrono>
 #include <stdexcept>
@@ -34,7 +35,7 @@ constexpr uint256 REGTEST_GENESIS{"3feecd2d848a559f804e7738b06cff4b9cfa64e274756
 
 // Isolated local regtest only. Never infer recovery permission or bypass
 // the existing Denzuve mainnet block assembly interlock.
-bool MiningReady(NodeContext& node)
+bool MiningReady(NodeContext& node, const uint256* expected_parent = nullptr)
 {
     if (!node.chainman || !node.args || node.chainman->m_interrupt) return false;
     auto& chain = *node.chainman;
@@ -42,8 +43,24 @@ bool MiningReady(NodeContext& node)
         chain.GetConsensus().hashGenesisBlock != REGTEST_GENESIS) return false;
     LOCK(cs_main);
     const auto* tip = chain.ActiveChain().Tip();
-    return !chain.m_blockman.LoadingBlocks() && tip && tip->phashBlock &&
-        tip->IsValid(BLOCK_VALID_SCRIPTS) && tip == chain.m_best_header;
+    namespace resilience = xnuva::resilience;
+    resilience::Snapshot snapshot;
+    // This adapter is exclusively a local regtest fixture. These three
+    // fields represent the fixture exemption from live-network connectivity,
+    // wall-clock freshness and IBD requirements, NOT observed peer evidence.
+    // Never reuse this projection on a public network.
+    snapshot.connected = true;
+    snapshot.fresh_tip = true;
+    snapshot.initial_download = false;
+    snapshot.chain_identity_valid = true; // exact regtest identity above
+    snapshot.loading = chain.m_blockman.LoadingBlocks();
+    snapshot.scripts_valid = tip && tip->phashBlock && tip->IsValid(BLOCK_VALID_SCRIPTS);
+    snapshot.active_tip_is_best_header = tip && tip == chain.m_best_header;
+    snapshot.template_matches_current_parent = tip && tip->phashBlock &&
+        (!expected_parent || tip->GetBlockHash() == *expected_parent);
+    // No recovery permission and no assertion of peer corroboration.
+    return resilience::decide(resilience::Intent::mine, snapshot) ==
+        resilience::Decision::mine_normal;
 }
 
 struct Candidate final : Work {
@@ -128,13 +145,8 @@ public:
                 dataset_seed=next->seed;
             }
         }
-        if (stop.stop_requested() || !MiningReady(context)) return {};
-        {
-            LOCK(cs_main);
-            const auto* tip=chain.ActiveChain().Tip();
-            // Preparation can take time. Never publish a known stale job.
-            if (!tip || tip->GetBlockHash()!=next->block.hashPrevBlock) return {};
-        }
+        // Preparation can take time. Re-evaluate readiness against the exact parent.
+        if (stop.stop_requested() || !MiningReady(context, &next->block.hashPrevBlock)) return {};
         next->created=Clock::now();
         current=next;
         return next;
@@ -155,7 +167,7 @@ public:
         const auto& job=static_cast<const Candidate&>(work);
         CBlock block=job.block;
         block.nNonce=nonce;
-        if (stop.stop_requested() || !MiningReady(context)) return Submission::stale;
+        if (stop.stop_requested() || !MiningReady(context, &block.hashPrevBlock)) return Submission::stale;
         {
             LOCK(cs_main);
             auto* tip=chain.ActiveChain().Tip();
@@ -164,7 +176,7 @@ public:
         auto proof=job.seed?tao::experimental::RandomXHeaderHashV2(block,*job.seed):block.GetPoWHash();
         if (!CheckProofOfWork(proof,block.nBits,chain.GetConsensus()))
             throw std::runtime_error("local proof mismatch");
-        if (stop.stop_requested() || !MiningReady(context)) return Submission::stale;
+        if (stop.stop_requested() || !MiningReady(context, &block.hashPrevBlock)) return Submission::stale;
         const auto id=block.GetHash();
         const CAmount coinbase_value=block.vtx.at(0)->GetValueOut();
         {
