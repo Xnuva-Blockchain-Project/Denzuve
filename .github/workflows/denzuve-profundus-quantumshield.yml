@@ -1,0 +1,42 @@
+name: Denzuve Profundus Quantum Shield candidate
+on:
+  push:
+    branches: [development/denzuve-profundus-d5-quantumshield]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dzuv-quantumshield-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  chain-contract:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 20
+    steps:
+      - name: Install laboratory dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake libssl-dev pkgconf
+          pkgconf --modversion openssl
+          dpkg-query -W libssl-dev
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch exact staged shared source
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          revision="$(sed -n 's/^set(XNUVA_QUANTUMSHIELD_REFERENCE_REVISION "\([0-9a-f]*\)")$/\1/p' taox-core/cmake/XnuvaModulePins.cmake)"
+          test "${#revision}" -eq 40
+          git init /tmp/dzuv-qs-reference
+          git -C /tmp/dzuv-qs-reference fetch --depth 1 https://github.com/Xnuva-Blockchain-Project/Aurzola.git "$revision"
+          git -C /tmp/dzuv-qs-reference checkout --detach FETCH_HEAD
+          test "$(git -C /tmp/dzuv-qs-reference rev-parse HEAD)" = "$revision"
+      - name: Build Denzuve-specific laboratory contract
+        run: |
+          cmake -S programme/qualification/denzuve-quantumshield -B /tmp/dzuv-qs-build -DCMAKE_BUILD_TYPE=Release -DQUANTUMSHIELD_REFERENCE=/tmp/dzuv-qs-reference
+          cmake --build /tmp/dzuv-qs-build --parallel 2 --target denzuve_quantumshield_contract
+      - name: Test hybrid authorization and chain isolation
+        run: |
+          ctest --test-dir /tmp/dzuv-qs-build -R '^denzuve\.quantumshield_chain_contract$' --verbose --output-on-failure --no-tests=error
+          echo 'Laboratory only: no node linkage, wallet persistence, independent vector or activation claim.'
