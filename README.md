@@ -12,7 +12,7 @@ public mainnet deployment or mining with real funds.
 
 RandomX mainnet activation remains disabled.
 
-No public release has been authorised.
+The public [v0.9.0-alpha experimental pre-release](https://github.com/Xnuva-Blockchain-Project/Denzuve/releases/tag/v0.9.0-alpha) is preserved as a historical development milestone. No production release has been authorised.
 
 ## Project identity
 
@@ -59,7 +59,9 @@ for provenance and compatibility analysis.
 
 Active development branch:
 
-`modernisation/denzuve-transition-release-1`
+`development/denzuve-modernisation`
+
+The preceding `modernisation/denzuve-transition-release-1` branch and `v0.9.0-alpha` tag are retained unchanged. The new programme begins at commit `80e9c95592f1bc06565ce192aeba7f28edce1a49` and adopts shared XNUVA modules through separately reviewed, immutable revisions. Aurzola-specific consensus parameters must not be imported.
 
 The main branch is an experimental development baseline,
 not a production release.
@@ -77,7 +79,9 @@ Reliability first. Release second.
 
 - Complete branding and packaging
 - Final graphical artwork and visual qualification
-- Reproducible RandomX dependency pins
+- Review the existing immutable RandomX pin and qualify any proposed update
+- Review shared identity, mining, resilience, localisation and Quantum Shield integrations
+- Preserve historical Scrypt validation and keep new mainnet rules inactive until approved
 - Full regression and adversarial testing
 - Historical chain and legacy wallet compatibility
 - Independent network and proxy qualification
