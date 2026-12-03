@@ -4,6 +4,9 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <node/miner.h>
+#ifdef DENZUVE_ENABLE_QUANTUMSHIELD
+#include <node/profundus_adapter.h>
+#endif
 #include <chain_identity_security.h>
 
 #include <chain.h>
@@ -114,6 +117,7 @@ void BlockAssembler::resetBlock()
     // Reserve space for fixed-size block header, txs count, and coinbase tx.
     nBlockWeight = *Assert(m_options.block_reserved_weight);
     nBlockSigOpsCost = m_options.coinbase_output_max_additional_sigops;
+    m_profundus_fixture_work=0;
 
     // These counters do not include coinbase tx
     nBlockTx = 0;
@@ -228,7 +232,7 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
     pblock->nBits          = GetNextWorkRequired(pindexPrev, pblock, chainparams.GetConsensus());
     pblock->nNonce         = 0;
 
-    if (m_options.test_block_validity) {
+    if (m_options.test_block_validity || m_chainstate.m_chainman.m_options.profundus_regtest_enforcement) {
         // if nHeight <= 16, and include_dummy_extranonce=false this will fail due to bad-cb-length.
         if (BlockValidationState state{TestBlockValidity(m_chainstate, *pblock, /*check_pow=*/false, /*check_merkle_root=*/false)}; !state.IsValid()) {
             throw std::runtime_error(strprintf("TestBlockValidity failed: %s", state.ToString()));
@@ -313,8 +317,33 @@ void BlockAssembler::addChunks()
             chunk_sig_ops += tx.get().GetSigOpCost();
         }
 
+        // Count the exact authenticated protected prevouts in the chunk
+        // before inclusion, including parents in the mempool. No provider
+        // work here; completed templates still undergo full validation.
+        std::optional<std::uint64_t> candidate_work{m_profundus_fixture_work};
+#ifdef DENZUVE_ENABLE_QUANTUMSHIELD
+        if (m_chainstate.m_chainman.m_options.profundus_regtest_enforcement) {
+            CCoinsViewMemPool view(&m_chainstate.CoinsTip(),*m_mempool);
+            std::uint64_t count=0;
+            bool missing=false;
+            for (const auto& entry:selected_transactions) {
+                for (const auto& input:entry.get().GetTx().vin) {
+                    const auto coin=view.GetCoin(input.prevout);
+                    if (!coin || coin->IsSpent()) { missing=true; break; }
+                    const auto& script=coin->out.scriptPubKey;
+                    if (profundus::validation::protected_script({script.data(),script.size()},
+                        profundus::validation::LabEncoding::regtest_v2)) ++count;
+                }
+                if (missing) break;
+            }
+            if (missing) candidate_work.reset();
+            else candidate_work=profundus::tx::charge(m_profundus_fixture_work,count,
+                profundus::core_adapter::REGTEST_PROTECTED_COST,
+                profundus::core_adapter::REGTEST_PROTECTED_LIMIT);
+        }
+#endif
         // Check to see if this chunk will fit.
-        if (!TestChunkBlockLimits(chunk_feerate, chunk_sig_ops) || !TestChunkTransactions(selected_transactions)) {
+        if (!candidate_work || !TestChunkBlockLimits(chunk_feerate, chunk_sig_ops) || !TestChunkTransactions(selected_transactions)) {
             // This chunk won't fit, so we skip it and will try the next best one.
             m_mempool->SkipBuilderChunk();
             ++nConsecutiveFailed;
@@ -326,6 +355,7 @@ void BlockAssembler::addChunks()
             }
         } else {
             m_mempool->IncludeBuilderChunk();
+            m_profundus_fixture_work=*candidate_work;
 
             // This chunk will fit, so add it to the block.
             nConsecutiveFailed = 0;
