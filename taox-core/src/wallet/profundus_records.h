@@ -71,4 +71,46 @@ struct SpendPreview {
     const CCoinsViewCache& coins,const uint256& genesis,int spend_height,
     const SpendPreview& approved,CAmount max_fee,tx::Bytes wrapping_key) noexcept;
 
+// Native encrypted-wallet bridge for the explicit disposable regtest
+// fixture. Sidecar must be separate from the detached fixture CWallet DB.
+// No address generation, automatic migration, balance registration,
+// production key format, RPC or broadcasting.
+[[nodiscard]] std::optional<wallet::PublicPair> CreateWalletRecord(
+    ChainstateManager& manager,::wallet::CWallet& owner,::wallet::WalletDatabase& sidecar) noexcept;
+[[nodiscard]] std::optional<SpendPreview> PreviewWalletSpend(
+    ChainstateManager& manager,::wallet::CWallet& owner,::wallet::WalletDatabase& sidecar,
+    const CTransaction& unsigned_tx,const tx::Digest& commitment) noexcept;
+[[nodiscard]] std::optional<CMutableTransaction> SignWalletSpend(
+    ChainstateManager& manager,::wallet::CWallet& owner,::wallet::WalletDatabase& sidecar,
+    const CTransaction& unsigned_tx,const SpendPreview& approved,CAmount max_fee) noexcept;
+
+// Explicit outpoint inventory only, not a complete wallet scan or a
+// second wallet balance. Each observed value appears in exactly one bucket.
+struct OwnershipSnapshot {
+    uint256 tip;
+    CAmount available_verified{}, confirmed_reserved{}, confirmed_immature{},
+        confirmed_unverified{}, pending_incoming{};
+    std::size_t absent_or_unrelated{};
+};
+[[nodiscard]] std::optional<OwnershipSnapshot> InspectProtected(
+    ChainstateManager& manager,::wallet::CWallet& owner,::wallet::WalletDatabase& sidecar,
+    const tx::Digest& commitment,const std::vector<COutPoint>& points) noexcept;
+
+// Voluntary legacy-to-protected migration, initially one confirmed
+// wallet-owned non-coinbase input, one recovered protected destination,
+// optional wallet-owned legacy change. Never submits or credits funds.
+struct MigrationPreview {
+    tx::Digest chain,commitment;
+    uint256 tip;
+    Txid unsigned_id;
+    int spend_height;
+    CAmount input_value,protected_value,change,fee;
+    bool operator==(const MigrationPreview&) const = default;
+};
+[[nodiscard]] std::optional<MigrationPreview> PreviewMigration(
+    ChainstateManager& manager,::wallet::CWallet& owner,::wallet::WalletDatabase& sidecar,
+    const CTransaction& unsigned_tx,const tx::Digest& commitment) noexcept;
+[[nodiscard]] std::optional<CMutableTransaction> SignMigration(
+    ChainstateManager& manager,::wallet::CWallet& owner,::wallet::WalletDatabase& sidecar,
+    const CTransaction& unsigned_tx,const MigrationPreview& approved,CAmount max_fee) noexcept;
 }
