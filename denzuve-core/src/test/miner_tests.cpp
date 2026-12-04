@@ -24,7 +24,7 @@
 #include <validation.h>
 #include <versionbits.h>
 #include <pow.h>
-#include <tao/consensus/pow_contextual_hash.h>
+#include <consensus/pow/pow_contextual_hash.h>
 #include <limits>
 
 #include <test/util/common.h>
@@ -886,7 +886,7 @@ BOOST_AUTO_TEST_CASE(CreateNewBlock_validity)
                      ++attempt) {
 
                     const auto pow_hash =
-                        taox::consensus::CalculateContextualPoWHash(
+                        xnuva::consensus_pow::CalculateContextualPoWHash(
                             block, parent, consensus);
 
                     BOOST_REQUIRE(pow_hash.has_value());
@@ -998,9 +998,9 @@ BOOST_AUTO_TEST_CASE(CreateNewBlock_validity)
                 consensus.randomx_activation_height, 2);
 
             BOOST_REQUIRE(
-                taox::consensus::SelectPoWAlgorithm(
+                xnuva::consensus_pow::SelectPoWAlgorithm(
                     current_height + 1, consensus) ==
-                taox::consensus::PoWAlgorithm::RandomX);
+                xnuva::consensus_pow::PoWAlgorithm::RandomX);
 
             std::string reason;
             std::string debug;
@@ -1027,7 +1027,7 @@ BOOST_AUTO_TEST_CASE(CreateNewBlock_validity)
                      ++attempt) {
 
                     const auto pow_hash =
-                        taox::consensus::CalculateContextualPoWHash(
+                        xnuva::consensus_pow::CalculateContextualPoWHash(
                             invalid_block, parent, consensus);
 
                     BOOST_REQUIRE(pow_hash.has_value());

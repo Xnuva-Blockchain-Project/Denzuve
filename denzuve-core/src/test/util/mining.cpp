@@ -5,10 +5,10 @@
 #include <test/util/mining.h>
 
 #include <chain.h>
-#include <tao/consensus/pow_algorithm.h>
-#include <tao/consensus/pow_seed_tracker.h>
+#include <consensus/pow/pow_algorithm.h>
+#include <consensus/pow/pow_seed_tracker.h>
 #include <stdexcept>
-#include <tao/crypto/randomx.h>
+#include <crypto/pow/randomx.h>
 
 #include <cstdint>
 #include <limits>
@@ -54,13 +54,13 @@ bool SolveContextualTestPoW(
         const int height = parent.nHeight + 1;
 
         const auto algorithm =
-            taox::consensus::SelectPoWAlgorithm(height, consensus);
+            xnuva::consensus_pow::SelectPoWAlgorithm(height, consensus);
 
         if (!algorithm) return false;
 
-        if (*algorithm == taox::consensus::PoWAlgorithm::RandomX) {
+        if (*algorithm == xnuva::consensus_pow::PoWAlgorithm::RandomX) {
             const auto seed_height =
-                taox::consensus::RandomXSeedHeight(height, consensus);
+                xnuva::consensus_pow::RandomXSeedHeight(height, consensus);
 
             if (!seed_height ||
                 *seed_height < 0 ||
@@ -81,7 +81,7 @@ bool SolveContextualTestPoW(
         }
     }
 
-    std::unique_ptr<tao::experimental::RandomXLightHasher> hasher;
+    std::unique_ptr<xnuva::pow::RandomXLightHasher> hasher;
 
     if (seed) {
         const std::span<const unsigned char> seed_bytes{
@@ -89,7 +89,7 @@ bool SolveContextualTestPoW(
         };
 
         hasher =
-            std::make_unique<tao::experimental::RandomXLightHasher>(
+            std::make_unique<xnuva::pow::RandomXLightHasher>(
                 std::as_bytes(seed_bytes));
     }
 
@@ -130,12 +130,12 @@ std::vector<std::shared_ptr<CBlock>> CreateBlockChain(size_t total_height, const
     std::vector<std::shared_ptr<CBlock>> ret{total_height};
     auto time{params.GenesisBlock().nTime};
 
-    taox::consensus::RandomXSeedTracker tracker;
+    xnuva::consensus_pow::RandomXSeedTracker tracker;
     tracker.SetVerifiedAnchor(
         0, params.GenesisBlock().GetHash());
 
     std::optional<uint256> active_seed;
-    std::unique_ptr<tao::experimental::RandomXLightHasher> hasher;
+    std::unique_ptr<xnuva::pow::RandomXLightHasher> hasher;
 
     // NOTE: here `height` does not correspond to the block height but the block height - 1.
     for (size_t height{0}; height < total_height; ++height) {
@@ -182,7 +182,7 @@ std::vector<std::shared_ptr<CBlock>> CreateBlockChain(size_t total_height, const
         }
 
         if (context->algorithm ==
-            taox::consensus::PoWAlgorithm::RandomX) {
+            xnuva::consensus_pow::PoWAlgorithm::RandomX) {
 
             if (!context->seed) {
                 throw std::runtime_error(
@@ -200,7 +200,7 @@ std::vector<std::shared_ptr<CBlock>> CreateBlockChain(size_t total_height, const
 
                 hasher =
                     std::make_unique<
-                        tao::experimental::RandomXLightHasher>(
+                        xnuva::pow::RandomXLightHasher>(
                             std::as_bytes(seed_bytes));
 
                 active_seed = context->seed;

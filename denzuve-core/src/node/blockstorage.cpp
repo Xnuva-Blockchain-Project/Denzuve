@@ -17,8 +17,8 @@
 #include <kernel/notifications_interface.h>
 #include <kernel/types.h>
 #include <pow.h>
-#include <tao/consensus/pow_hash_dispatch.h>
-#include <tao/consensus/pow_contextual_hash.h>
+#include <consensus/pow/pow_hash_dispatch.h>
+#include <consensus/pow/pow_contextual_hash.h>
 #include <primitives/block.h>
 #include <primitives/transaction.h>
 #include <random.h>
@@ -490,13 +490,13 @@ bool BlockManager::LoadBlockIndex(const std::optional<uint256>& snapshot_blockha
             }
         }
 
-        const auto algorithm = taox::consensus::SelectPoWAlgorithm(
+        const auto algorithm = xnuva::consensus_pow::SelectPoWAlgorithm(
             pindex->nHeight, GetConsensus());
         if (!algorithm) return false;
 
         std::optional<uint256> seed;
-        if (*algorithm == taox::consensus::PoWAlgorithm::RandomX) {
-            const auto seed_height = taox::consensus::RandomXSeedHeight(
+        if (*algorithm == xnuva::consensus_pow::PoWAlgorithm::RandomX) {
+            const auto seed_height = xnuva::consensus_pow::RandomXSeedHeight(
                 pindex->nHeight, GetConsensus());
             if (!seed_height || !parent ||
                 *seed_height > parent->nHeight) return false;
@@ -510,7 +510,7 @@ bool BlockManager::LoadBlockIndex(const std::optional<uint256>& snapshot_blockha
             seed = ancestor->GetBlockHash();
         }
 
-        const auto pow_hash = taox::consensus::CalculatePoWHash(
+        const auto pow_hash = xnuva::consensus_pow::CalculatePoWHash(
             header, algorithm, seed);
         if (!pow_hash ||
             !CheckProofOfWork(*pow_hash, pindex->nBits, GetConsensus())) {
@@ -1132,7 +1132,7 @@ bool BlockManager::ReadBlock(CBlock& block, const FlatFilePos& pos, const std::o
                 }
                 pow_hash = block.GetPoWHash();
             } else {
-                pow_hash = taox::consensus::CalculateContextualPoWHash(
+                pow_hash = xnuva::consensus_pow::CalculateContextualPoWHash(
                     block, index->pprev, GetConsensus());
             }
         } else if (GetConsensus().randomx_activation_height == -1 ||
@@ -1152,7 +1152,7 @@ bool BlockManager::ReadBlock(CBlock& block, const FlatFilePos& pos, const std::o
                 return false;
             }
 
-            pow_hash = taox::consensus::CalculateContextualPoWHash(
+            pow_hash = xnuva::consensus_pow::CalculateContextualPoWHash(
                 block, parent, GetConsensus());
         }
     }

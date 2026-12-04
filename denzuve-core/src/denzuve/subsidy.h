@@ -11,7 +11,4 @@ namespace denzuve::monetary {
 CAmount GetBlockSubsidy(int height, const Consensus::Params& params);
 } // namespace denzuve::monetary
 
-// Transitional source compatibility until all consumers are audited.
-namespace tao { using denzuve::monetary::GetBlockSubsidy; }
-
 #endif // DENZUVE_SUBSIDY_H

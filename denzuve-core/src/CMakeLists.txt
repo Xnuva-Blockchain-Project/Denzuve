@@ -123,11 +123,7 @@ if(XNUVA_ENABLE_RANDOMX)
   add_library(xnuva_randomx_adapter STATIC
     crypto/pow/randomx.cpp
   )
-  add_library(tao_randomx ALIAS xnuva_randomx_adapter)
   add_library(xnuva::randomx_adapter ALIAS xnuva_randomx_adapter)
-  if(XNUVA_LEGACY_ARCHIVE_NAMES)
-    set_target_properties(xnuva_randomx_adapter PROPERTIES OUTPUT_NAME tao_randomx)
-  endif()
   target_link_libraries(xnuva_randomx_adapter PRIVATE
     core_interface
     xnuva_core_consensus
@@ -141,9 +137,6 @@ if(XNUVA_ENABLE_RANDOMX)
   set_target_properties(xnuva_randomx_wrong_seed_test PROPERTIES OUTPUT_NAME xnuva-randomx-wrong-seed-test)
   add_custom_target(xnuva-randomx-wrong-seed-test)
   add_dependencies(xnuva-randomx-wrong-seed-test xnuva_randomx_wrong_seed_test)
-  # Transitional target for existing qualification callers.
-  add_custom_target(tao-randomx-wrong-seed-test)
-  add_dependencies(tao-randomx-wrong-seed-test xnuva_randomx_wrong_seed_test)
   target_link_libraries(xnuva_randomx_wrong_seed_test PRIVATE
     core_interface
     xnuva_core_consensus
@@ -157,9 +150,6 @@ if(XNUVA_ENABLE_RANDOMX)
   set_target_properties(xnuva_randomx_selftest PROPERTIES OUTPUT_NAME xnuva-randomx-selftest)
   add_custom_target(xnuva-randomx-selftest)
   add_dependencies(xnuva-randomx-selftest xnuva_randomx_selftest)
-  # Transitional target for existing qualification callers.
-  add_custom_target(tao-randomx-selftest)
-  add_dependencies(tao-randomx-selftest xnuva_randomx_selftest)
   target_link_libraries(xnuva_randomx_selftest PRIVATE
     core_interface
     xnuva_core_consensus
@@ -590,9 +580,6 @@ if(BUILD_DAEMON)
   set_target_properties(xnuva_headerssync_regression PROPERTIES OUTPUT_NAME xnuva-headerssync-regression)
   add_custom_target(xnuva-headerssync-regression)
   add_dependencies(xnuva-headerssync-regression xnuva_headerssync_regression)
-  # Transitional target for existing qualification callers.
-  add_custom_target(taox-headerssync-regression)
-  add_dependencies(taox-headerssync-regression xnuva_headerssync_regression)
 
   target_link_libraries(xnuva_headerssync_regression
     core_interface

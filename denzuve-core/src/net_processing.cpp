@@ -62,7 +62,7 @@
 #include <util/trace.h>
 #include <validation.h>
 #include <pow.h>
-#include <tao/consensus/pow_hash_dispatch.h>
+#include <consensus/pow/pow_hash_dispatch.h>
 #include <optional>
 
 #include <algorithm>
@@ -2721,15 +2721,15 @@ bool PeerManagerImpl::CheckHeadersPoW(
         const auto& header = headers[i];
 
         const auto algorithm =
-            taox::consensus::SelectPoWAlgorithm(height, params);
+            xnuva::consensus_pow::SelectPoWAlgorithm(height, params);
 
         if (!algorithm) return false;
 
         std::optional<uint256> seed;
 
-        if (*algorithm == taox::consensus::PoWAlgorithm::RandomX) {
+        if (*algorithm == xnuva::consensus_pow::PoWAlgorithm::RandomX) {
             const auto seed_height =
-                taox::consensus::RandomXSeedHeight(height, params);
+                xnuva::consensus_pow::RandomXSeedHeight(height, params);
 
             if (!seed_height) return false;
 
@@ -2756,7 +2756,7 @@ bool PeerManagerImpl::CheckHeadersPoW(
         }
 
         const auto pow_hash =
-            taox::consensus::CalculatePoWHash(
+            xnuva::consensus_pow::CalculatePoWHash(
                 header, algorithm, seed);
 
         if (!pow_hash ||

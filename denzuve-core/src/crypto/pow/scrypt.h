@@ -19,11 +19,4 @@ void Scrypt1024_1_1_256(const unsigned char* input80, unsigned char* output32);
 
 } // namespace xnuva::pow
 
-// Transitional source compatibility until all consumers are audited.
-namespace tao {
-using xnuva::pow::SCRYPT_SCRATCHPAD_SIZE;
-using xnuva::pow::PBKDF2_SHA256;
-using xnuva::pow::Scrypt1024_1_1_256;
-}
-
 #endif // XNUVA_CRYPTO_POW_SCRYPT_H

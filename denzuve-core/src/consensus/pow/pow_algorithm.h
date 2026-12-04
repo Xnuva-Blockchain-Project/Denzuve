@@ -24,7 +24,4 @@ inline std::optional<std::int64_t> RandomXSeedHeight(
 }
 } // namespace xnuva::consensus_pow
 
-// Transitional source compatibility until all consumers are audited.
-namespace taox { namespace consensus = ::xnuva::consensus_pow; }
-
 #endif

@@ -8,9 +8,9 @@
 #include <headerssync.h>
 #include <net_processing.h>
 #include <pow.h>
-#include <tao/consensus/pow_algorithm.h>
-#include <tao/consensus/pow_seed_tracker.h>
-#include <tao/crypto/randomx.h>
+#include <consensus/pow/pow_algorithm.h>
+#include <consensus/pow/pow_seed_tracker.h>
+#include <crypto/pow/randomx.h>
 #include <test/util/common.h>
 #include <test/util/setup_common.h>
 #include <validation.h>
@@ -152,11 +152,11 @@ std::vector<CBlockHeader> HeadersGeneratorSetup::GenerateHeaders(
             "Denzuve header fixture requires genesis anchor");
     }
 
-    taox::consensus::RandomXSeedTracker tracker;
+    xnuva::consensus_pow::RandomXSeedTracker tracker;
     tracker.SetVerifiedAnchor(0, prev_hash);
 
     std::optional<uint256> active_seed;
-    std::unique_ptr<tao::experimental::RandomXLightHasher> hasher;
+    std::unique_ptr<xnuva::pow::RandomXLightHasher> hasher;
 
     std::vector<CBlockHeader> headers(count);
 
@@ -187,7 +187,7 @@ std::vector<CBlockHeader> HeadersGeneratorSetup::GenerateHeaders(
         }
 
         if (context->algorithm ==
-            taox::consensus::PoWAlgorithm::RandomX) {
+            xnuva::consensus_pow::PoWAlgorithm::RandomX) {
 
             if (!context->seed) {
                 throw std::runtime_error(
@@ -205,7 +205,7 @@ std::vector<CBlockHeader> HeadersGeneratorSetup::GenerateHeaders(
 
                 hasher =
                     std::make_unique<
-                        tao::experimental::RandomXLightHasher>(
+                        xnuva::pow::RandomXLightHasher>(
                             std::as_bytes(seed_bytes));
 
                 active_seed = context->seed;
