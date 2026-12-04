@@ -48,10 +48,27 @@ static void CheckInactiveProduction(const UniValue& status)
     BOOST_CHECK(!status["protected_spending_enabled"].get_bool());
     BOOST_CHECK(!status["legacy_outputs_protected"].get_bool());
 }
-BOOST_FIXTURE_TEST_CASE(regtest_ordinary_shield_status, TestingSetup)
+BOOST_FIXTURE_TEST_CASE(mainnet_scheduled_shield_status, TestingSetup)
+{
+    const auto status=ShieldStatus(m_node);
+    BOOST_CHECK_EQUAL(status["status"].get_str(),"consensus_scheduled_wallet_pending");
+    BOOST_CHECK_EQUAL(status["activation_status"].get_str(),"scheduled");
+    BOOST_CHECK_EQUAL(status["activation_height"].getInt<int>(),6000);
+    BOOST_CHECK_EQUAL(status["protected_inputs_per_block"].getInt<int>(),32);
+    BOOST_CHECK(!status["consensus_integrated"].get_bool());
+    BOOST_CHECK(!status["protected_receiving_enabled"].get_bool());
+    BOOST_CHECK(!status["protected_spending_enabled"].get_bool());
+    BOOST_CHECK(!status["fixture_enforcement_enabled"].get_bool());
+    const auto& params=m_node.chainman->GetConsensus();
+    BOOST_CHECK(!params.QuantumShieldActiveAt(5999));
+    BOOST_CHECK(params.QuantumShieldActiveAt(6000));
+    BOOST_CHECK(params.QuantumShieldActiveAt(6001));
+}
+BOOST_FIXTURE_TEST_CASE(regtest_ordinary_shield_status, RegTestingSetup)
 {
     const auto status=ShieldStatus(m_node);
     CheckInactiveProduction(status);
+    BOOST_CHECK_EQUAL(status["activation_height"].getInt<int>(),-1);
     BOOST_CHECK(!status["fixture_enforcement_enabled"].get_bool());
 }
 BOOST_FIXTURE_TEST_CASE(regtest_connected_candidate, DenzuveProtectedWalletSetup)
