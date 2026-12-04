@@ -19,7 +19,7 @@ function(setup_split_debug_script)
 endfunction()
 
 function(add_windows_deploy_target)
-  if(MINGW AND TARGET bitcoin AND TARGET bitcoin-qt AND TARGET bitcoind AND TARGET bitcoin-cli AND TARGET bitcoin-tx AND TARGET bitcoin-wallet AND TARGET bitcoin-util AND TARGET test_bitcoin)
+  if(MINGW AND TARGET xnuva_command AND TARGET xnuva_wallet_gui AND TARGET xnuva_daemon AND TARGET xnuva_rpc_cli AND TARGET xnuva_transaction_tool AND TARGET xnuva_wallet_tool AND TARGET xnuva_utility AND TARGET test_bitcoin)
     find_program(MAKENSIS_EXECUTABLE makensis)
     if(NOT MAKENSIS_EXECUTABLE)
       add_custom_target(deploy
@@ -35,13 +35,13 @@ function(add_windows_deploy_target)
     add_custom_command(
       OUTPUT ${PROJECT_BINARY_DIR}/denzuve-win64-setup.exe
       COMMAND ${CMAKE_COMMAND} -E make_directory ${PROJECT_BINARY_DIR}/release
-      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:bitcoin> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:bitcoin>
-      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:bitcoin-qt> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:bitcoin-qt>
-      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:bitcoind> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:bitcoind>
-      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:bitcoin-cli> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:bitcoin-cli>
-      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:bitcoin-tx> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:bitcoin-tx>
-      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:bitcoin-wallet> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:bitcoin-wallet>
-      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:bitcoin-util> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:bitcoin-util>
+      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:xnuva_command> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:xnuva_command>
+      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:xnuva_wallet_gui> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:xnuva_wallet_gui>
+      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:xnuva_daemon> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:xnuva_daemon>
+      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:xnuva_rpc_cli> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:xnuva_rpc_cli>
+      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:xnuva_transaction_tool> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:xnuva_transaction_tool>
+      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:xnuva_wallet_tool> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:xnuva_wallet_tool>
+      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:xnuva_utility> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:xnuva_utility>
       COMMAND ${CMAKE_STRIP} $<TARGET_FILE:test_bitcoin> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:test_bitcoin>
       COMMAND ${MAKENSIS_EXECUTABLE} -V2 ${PROJECT_BINARY_DIR}/denzuve-win64-setup.nsi
       VERBATIM
@@ -51,7 +51,7 @@ function(add_windows_deploy_target)
 endfunction()
 
 function(add_macos_deploy_target)
-  if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND TARGET bitcoin-qt)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND TARGET xnuva_wallet_gui)
     set(macos_app "Denzuve-Qt.app")
     # Populate Contents subdirectory.
     configure_file(${PROJECT_SOURCE_DIR}/share/qt/Info.plist.in ${macos_app}/Contents/Info.plist NO_SOURCE_PERMISSIONS)
@@ -66,7 +66,7 @@ function(add_macos_deploy_target)
     add_custom_command(
       OUTPUT ${PROJECT_BINARY_DIR}/${macos_app}/Contents/MacOS/Denzuve-Qt
       COMMAND ${CMAKE_COMMAND} --install ${PROJECT_BINARY_DIR} --config $<CONFIG> --component bitcoin-qt --prefix ${macos_app}/Contents/MacOS --strip
-      COMMAND ${CMAKE_COMMAND} -E rename ${macos_app}/Contents/MacOS/bin/$<TARGET_FILE_NAME:bitcoin-qt> ${macos_app}/Contents/MacOS/Denzuve-Qt
+      COMMAND ${CMAKE_COMMAND} -E rename ${macos_app}/Contents/MacOS/bin/$<TARGET_FILE_NAME:xnuva_wallet_gui> ${macos_app}/Contents/MacOS/Denzuve-Qt
       COMMAND ${CMAKE_COMMAND} -E rm -rf ${macos_app}/Contents/MacOS/bin
       COMMAND ${CMAKE_COMMAND} -E rm -rf ${macos_app}/Contents/MacOS/share
       VERBATIM

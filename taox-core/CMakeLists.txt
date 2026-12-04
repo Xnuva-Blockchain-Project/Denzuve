@@ -27,6 +27,7 @@ get_directory_property(precious_variables CACHE_VARIABLES)
 # Project / Package metadata
 #=============================
 include(cmake/XnuvaIdentity.cmake)
+option(XNUVA_LEGACY_ARCHIVE_NAMES "Use legacy private archive filenames" OFF)
 xnuva_read_identity("${CMAKE_CURRENT_SOURCE_DIR}/localisation/identity/denzuve.json")
 set(CLIENT_NAME "${XNUVA_ID_application_name}")
 set(CLIENT_VERSION_MAJOR 31)

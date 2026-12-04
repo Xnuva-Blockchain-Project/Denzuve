@@ -42,10 +42,10 @@ jobs:
           inventory=subprocess.check_output(["ninja","-C",build,"-t","targets","all"],text=True)
           targets=[line.split(": ",1)[0] for line in inventory.splitlines() if ": " in line]
           required={
-              "bitcoin_node":["validation.cpp","node/miner.cpp","node/cpu_mining.cpp","node/profundus_adapter.cpp","rpc/blockchain.cpp","init.cpp","node/interfaces.cpp"],
-              "bitcoin_common":["pow.cpp","kernel/chainparams.cpp","policy/policy.cpp"],
-              "bitcoin_wallet":["profundus_records.cpp","walletdb.cpp","wallet.cpp","spend.cpp","rpc/wallet.cpp"],
-              "bitcoinqt":["bitcoingui.cpp","cpuminingdialog.cpp"],
+              "xnuva_core_node":["validation.cpp","node/miner.cpp","node/cpu_mining.cpp","node/profundus_adapter.cpp","rpc/blockchain.cpp","init.cpp","node/interfaces.cpp"],
+              "xnuva_core_common":["pow.cpp","kernel/chainparams.cpp","policy/policy.cpp"],
+              "xnuva_core_wallet":["profundus_records.cpp","walletdb.cpp","wallet.cpp","spend.cpp","rpc/wallet.cpp"],
+              "xnuva_core_gui":["bitcoingui.cpp","cpuminingdialog.cpp"],
               "test_util":["setup_common.cpp"],
               "test_bitcoin":["native_cpu_mining_tests.cpp","profundus_adapter_tests.cpp","profundus_native_wallet_tests.cpp","pow_tests.cpp"],
           }

@@ -166,7 +166,7 @@ def main():
                  for case in cases}
         report["native_results"]=results
         diagnostics_ok=True
-        for name in ("tao-randomx-selftest","tao-randomx-wrong-seed-test"):
+        for name in ("xnuva-randomx-selftest","xnuva-randomx-wrong-seed-test"):
             candidates=[x for x in build.rglob(name) if x.is_file() and os.access(x,os.X_OK)]
             if len(candidates)!=1:
                 raise RuntimeError("missing or ambiguous diagnostic: "+name)

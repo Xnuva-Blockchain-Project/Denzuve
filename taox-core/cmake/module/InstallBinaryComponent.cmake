@@ -9,16 +9,24 @@ function(install_binary_component component)
   cmake_parse_arguments(PARSE_ARGV 1
     IC                          # prefix
     "HAS_MANPAGE;INTERNAL"      # options
-    ""                          # one_value_keywords
+    "TARGET"                    # one_value_keywords
     ""                          # multi_value_keywords
   )
-  set(target_name ${component})
+  if(IC_TARGET)
+    set(target_name "${IC_TARGET}")
+  else()
+    set(target_name "${component}")
+  endif()
 
   # Resolve public filenames through the currency manifest.
-  xnuva_binary_name("${target_name}" output_name)
+  xnuva_binary_name("${component}" output_name)
 
   if(NOT output_name STREQUAL target_name)
     set_target_properties(${target_name} PROPERTIES OUTPUT_NAME "${output_name}")
+  endif()
+  if(IC_TARGET)
+    add_custom_target(${component})
+    add_dependencies(${component} ${target_name})
   endif()
   if(IC_INTERNAL)
     set(runtime_dest ${CMAKE_INSTALL_LIBEXECDIR})
@@ -30,7 +38,7 @@ function(install_binary_component component)
     COMPONENT ${component}
   )
   if(INSTALL_MAN AND IC_HAS_MANPAGE)
-    install(FILES ${PROJECT_SOURCE_DIR}/doc/man/${target_name}.1
+    install(FILES ${PROJECT_SOURCE_DIR}/doc/man/${component}.1
       DESTINATION ${CMAKE_INSTALL_MANDIR}/man1
       RENAME ${output_name}.1
       COMPONENT ${component}
