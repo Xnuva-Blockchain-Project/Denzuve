@@ -656,6 +656,17 @@ denzuve_shared_header(dzuv_merkle Xnuva-Merkle-Commitment "${XNUVA_MERKLE_REVISI
 
 add_subdirectory(src)
 
+# Linux desktop integration; do not register URI handlers until qualified.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_GUI)
+  include(GNUInstallDirs)
+  configure_file(share/applications/xnuva-wallet.desktop.in
+    "${PROJECT_BINARY_DIR}/${XNUVA_ID_project_id}.desktop" @ONLY)
+  install(FILES "${PROJECT_BINARY_DIR}/${XNUVA_ID_project_id}.desktop"
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/applications COMPONENT bitcoin-qt)
+  install(FILES src/qt/res/icons/denzuve-app.png
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/pixmaps RENAME denzuve.png COMPONENT bitcoin-qt)
+endif()
+
 include(Maintenance)
 setup_split_debug_script()
 # Denzuve platform packaging qualification gate.

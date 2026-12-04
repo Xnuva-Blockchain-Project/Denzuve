@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Denzuve Core
+Comment=Experimental Denzuve wallet and node
+Exec=denzuve-qt
+Icon=denzuve
+Terminal=false
+Categories=Finance;Network;
+StartupNotify=true

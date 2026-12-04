@@ -5,7 +5,10 @@
 
 include(AddWindowsResources)
 
-configure_file(${PROJECT_SOURCE_DIR}/cmake/bitcoin-build-config.h.in bitcoin-build-config.h USE_SOURCE_PERMISSIONS @ONLY)
+configure_file(${PROJECT_SOURCE_DIR}/cmake/xnuva-build-config.h.in xnuva-build-config.h USE_SOURCE_PERMISSIONS @ONLY)
+# Compatibility header for existing includes and build tooling.
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/bitcoin-build-config.h"
+  CONTENT "#pragma once\n#include <xnuva-build-config.h>\n" @ONLY)
 include_directories(${CMAKE_CURRENT_BINARY_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
 
 #=============================
@@ -38,10 +41,13 @@ if(NOT CMAKE_ARCHIVE_OUTPUT_DIRECTORY)
   set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
 endif()
 
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/bitcoin-build-info.h"
+  CONTENT "#pragma once\n#include <xnuva-build-info.h>\n" @ONLY)
+
 add_custom_target(generate_build_info
-  BYPRODUCTS ${PROJECT_BINARY_DIR}/src/bitcoin-build-info.h
-  COMMAND ${CMAKE_COMMAND} -DBUILD_INFO_HEADER_PATH=${PROJECT_BINARY_DIR}/src/bitcoin-build-info.h -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${PROJECT_SOURCE_DIR}/cmake/script/GenerateBuildInfo.cmake
-  COMMENT "Generating bitcoin-build-info.h"
+  BYPRODUCTS ${PROJECT_BINARY_DIR}/src/xnuva-build-info.h
+  COMMAND ${CMAKE_COMMAND} -DBUILD_INFO_HEADER_PATH=${PROJECT_BINARY_DIR}/src/xnuva-build-info.h -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${PROJECT_SOURCE_DIR}/cmake/script/GenerateBuildInfo.cmake
+  COMMENT "Generating xnuva-build-info.h"
   VERBATIM
 )
 add_library(xnuva_core_clientversion STATIC
