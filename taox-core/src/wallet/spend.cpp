@@ -280,6 +280,8 @@ util::Result<CoinsResult> FetchSelectedInputs(const CWallet& wallet, const CCoin
         CTxOut txout;
         if (auto txo = wallet.GetTXO(outpoint)) {
             txout = txo->GetTxOut();
+            if (wallet.IsQuantumShieldMine(txout.scriptPubKey))
+                return util::Error{_("Protected input requires Quantum Shield signing")};
             if (input_bytes == -1) {
                 input_bytes = CalculateMaximumSignedInputSize(txout, &wallet, &coin_control);
             }
@@ -343,6 +345,7 @@ CoinsResult AvailableCoins(const CWallet& wallet,
     for (const auto& [outpoint, txo] : wallet.GetTXOs()) {
         const CWalletTx& wtx = txo.GetWalletTx();
         const CTxOut& output = txo.GetTxOut();
+        if (wallet.IsQuantumShieldMine(output.scriptPubKey)) continue;
 
         if (tx_safe_cache.contains(outpoint.hash) && !tx_safe_cache.at(outpoint.hash).first) {
             continue;
