@@ -37,5 +37,16 @@ if(ENABLE_WALLET)
   target_sources(xnuva_core_wallet PRIVATE wallet/profundus_records.cpp)
   target_compile_definitions(xnuva_core_wallet PRIVATE PROFUNDUS_NATIVE_WALLET_CUSTODY=1)
   target_link_libraries(xnuva_core_wallet PRIVATE profundus_wallet_keys)
+  # The native custody bridge references chainstate and mempool functions.
+  # The standalone wallet tool previously linked only the wallet archive.
+  # Keep all custody code enabled and resolve the static archive dependency
+  # without starting a node or changing the wallet tool's runtime interface.
+  if(TARGET xnuva_wallet_tool)
+    if(CMAKE_CXX_LINK_GROUP_USING_RESCAN_SUPPORTED OR CMAKE_LINK_GROUP_USING_RESCAN_SUPPORTED)
+      target_link_libraries(xnuva_wallet_tool "$<LINK_GROUP:RESCAN,xnuva_core_wallet,xnuva_core_node>")
+    else()
+      target_link_libraries(xnuva_wallet_tool xnuva_core_node xnuva_core_wallet xnuva_core_node)
+    endif()
+  endif()
   target_compile_definitions(xnuva_core_node PRIVATE DENZUVE_QUANTUMSHIELD_WALLET_CANDIDATE=1)
 endif()
