@@ -35,6 +35,7 @@ endif()
 # Its disposable regtest scope remains unchanged; no mainnet activation.
 if(ENABLE_WALLET)
   target_sources(bitcoin_wallet PRIVATE wallet/profundus_records.cpp)
+  target_compile_definitions(bitcoin_wallet PRIVATE PROFUNDUS_NATIVE_WALLET_CUSTODY=1)
   target_link_libraries(bitcoin_wallet PRIVATE profundus_wallet_keys)
   target_compile_definitions(bitcoin_node PRIVATE DENZUVE_QUANTUMSHIELD_WALLET_CANDIDATE=1)
 endif()
