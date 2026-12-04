@@ -2172,6 +2172,7 @@ bool CWallet::SignTransaction(CMutableTransaction& tx) const
 
 bool CWallet::SignTransaction(CMutableTransaction& tx, const std::map<COutPoint, Coin>& coins, int sighash, std::map<int, bilingual_str>& input_errors) const
 {
+    LOCK(cs_wallet);
     // Native protected inputs require explicit hybrid transaction approval;
     // never let a legacy signer treat an unknown witness as complete.
     for (size_t i = 0; i < tx.vin.size(); ++i) {
