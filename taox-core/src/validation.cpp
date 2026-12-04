@@ -1153,13 +1153,15 @@ bool MemPoolAccept::PolicyScriptChecks(const ATMPArgs& args, Workspace& ws)
     constexpr script_verify_flags scriptVerifyFlags = STANDARD_SCRIPT_VERIFY_FLAGS;
 
 #ifdef DENZUVE_ENABLE_QUANTUMSHIELD
-    if (m_active_chainstate.m_chainman.m_options.profundus_regtest_enforcement) {
+    const bool quantumshield_active = m_active_chainstate.m_chainman.GetConsensus().QuantumShieldActiveAt(m_active_chainstate.m_chain.Height() + 1);
+    if (quantumshield_active || m_active_chainstate.m_chainman.m_options.profundus_regtest_enforcement) {
         using namespace profundus;
         using D = core_adapter::CandidateDisposition;
         const auto& manager=m_active_chainstate.m_chainman;
-        if (manager.GetParams().GetChainType()!=ChainType::REGTEST ||
-            !(GetBlockScriptFlags(*m_active_chainstate.m_chain.Tip(),manager) & SCRIPT_VERIFY_WITNESS))
-            return state.Error("profundus-regtest-mempool-prerequisite");
+        if (quantumshield_active ?
+                !DeploymentActiveAfter(m_active_chainstate.m_chain.Tip(), manager, Consensus::DEPLOYMENT_SEGWIT) :
+                !(GetBlockScriptFlags(*m_active_chainstate.m_chain.Tip(),manager) & SCRIPT_VERIFY_WITNESS))
+            return state.Error("profundus-witness-mempool-prerequisite");
         auto is_protected=[](const CScript& script) {
             return validation::protected_script({script.data(),script.size()},
                                                 validation::LabEncoding::regtest_v2);
@@ -1171,7 +1173,8 @@ bool MemPoolAccept::PolicyScriptChecks(const ATMPArgs& args, Workspace& ws)
                 core_adapter::CandidateQueue queue(2,0);
                 const auto outcome=core_adapter::CheckCandidate(tx,m_view,
                     manager.GetConsensus().hashGenesisBlock,true,
-                    {0,core_adapter::REGTEST_PROTECTED_COST,core_adapter::REGTEST_PROTECTED_LIMIT},
+                    {0,quantumshield_active ? 1 : core_adapter::REGTEST_PROTECTED_COST,
+                       quantumshield_active ? Consensus::Params::QUANTUMSHIELD_PROTECTED_INPUT_LIMIT : core_adapter::REGTEST_PROTECTED_LIMIT},
                     nullptr,nullptr,&queue,validation::LabEncoding::regtest_v2);
                 const auto disposition=core_adapter::TransportCandidate(outcome.result,state);
                 if (disposition==D::defer_local) return false;
@@ -2551,23 +2554,24 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
              Ticks<SecondsDouble>(m_chainman.time_forks),
              Ticks<MillisecondsDouble>(m_chainman.time_forks) / m_chainman.num_blocks_total);
 
+    // Production protected inputs must never bypass signature checks via assumevalid.
+    const bool quantumshield_active = params.GetConsensus().QuantumShieldActiveAt(pindex->nHeight);
+    if (quantumshield_active) script_check_reason = "Quantum Shield active";
     const bool fScriptChecks{!!script_check_reason};
 #ifdef DENZUVE_ENABLE_QUANTUMSHIELD
-    // Explicit in-memory regtest fixture, not an assigned production rule.
-    // Apply the same check to template validation and actual block connection.
-    // No overlapping dry-run callback or assumed-valid shortcut.
+    // The same verifier serves height-activated production consensus and
+    // the existing isolated regtest regression. No local mainnet toggle.
     std::optional<profundus::core_adapter::CandidateBlockSession> protected_session;
     std::optional<profundus::core_adapter::CandidateQueue> protected_queue;
-    if (m_chainman.m_options.profundus_regtest_enforcement) {
-        if (params.GetChainType() != ChainType::REGTEST ||
-            !fScriptChecks || !(flags & SCRIPT_VERIFY_WITNESS)) {
-            return state.Error("profundus-regtest-enforcement-prerequisite");
+    if (quantumshield_active || m_chainman.m_options.profundus_regtest_enforcement) {
+        if (!fScriptChecks || !(flags & SCRIPT_VERIFY_WITNESS)) {
+            return state.Error("profundus-witness-enforcement-prerequisite");
         }
         if (block.vtx.size() > 1) {
             try {
-                // Fixed fixture values, not proposed mainnet resource limits.
-                protected_session.emplace(profundus::core_adapter::REGTEST_PROTECTED_COST,
-                    profundus::core_adapter::REGTEST_PROTECTED_LIMIT,
+                protected_session.emplace(quantumshield_active ? 1 : profundus::core_adapter::REGTEST_PROTECTED_COST,
+                    quantumshield_active ? Consensus::Params::QUANTUMSHIELD_PROTECTED_INPUT_LIMIT :
+                        profundus::core_adapter::REGTEST_PROTECTED_LIMIT,
                     profundus::validation::LabEncoding::regtest_v2);
                 protected_queue.emplace(2, 0);
             } catch (...) {
@@ -6353,6 +6357,17 @@ ChainstateManager::ChainstateManager(const util::SignalInterrupt& interrupt, Opt
       m_blockman{interrupt, std::move(blockman_options)},
       m_validation_cache{m_options.script_execution_cache_bytes, m_options.signature_cache_bytes}
 {
+    // A build without the production verifier must not accept a chain
+    // whose fixed consensus schedule requires it.
+    if (GetConsensus().quantumshield_activation_height != std::numeric_limits<int>::max()) {
+#ifndef DENZUVE_ENABLE_QUANTUMSHIELD
+        throw std::invalid_argument("Scheduled Quantum Shield requires native verifier build");
+#else
+        if (GetConsensus().quantumshield_activation_height <= 0 ||
+            GetConsensus().SegwitHeight > GetConsensus().quantumshield_activation_height)
+            throw std::invalid_argument("Invalid Quantum Shield witness activation schedule");
+#endif
+    }
     if (m_options.profundus_regtest_enforcement) {
 #ifndef DENZUVE_ENABLE_QUANTUMSHIELD
         throw std::invalid_argument("Profundus fixture requires Quantum Shield build");
