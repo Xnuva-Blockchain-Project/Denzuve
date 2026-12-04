@@ -105,8 +105,8 @@ std::optional<SpendPreview> PreviewSpend(
         return SpendPreview{chain,commitment,digest,tip,spend_height,fee,encoding};
     } catch(...) { return std::nullopt; }
 }
-std::optional<CMutableTransaction> SignApprovedSpend(
-    ::wallet::DatabaseBatch& batch,const CTransaction& unsigned_tx,
+static std::optional<CMutableTransaction> SignEnvelopeSpend(
+    const wallet::Envelope& envelope,const CTransaction& unsigned_tx,
     const CCoinsViewCache& coins,const uint256& genesis,int spend_height,
     const SpendPreview& approved,CAmount max_fee,tx::Bytes wrapping_key) noexcept {
     try {
@@ -114,10 +114,8 @@ std::optional<CMutableTransaction> SignApprovedSpend(
         const auto current=PreviewSpend(unsigned_tx,coins,genesis,spend_height,
             approved.commitment,approved.encoding);
         if(!current || *current!=approved || current->fee>max_fee) return std::nullopt;
-        // Read one encrypted record for the entire attempt, so the inputs
-        // cannot be signed against different database snapshots.
-        const auto record=ReadEncrypted(batch,current->chain,current->commitment);
-        if(!record) return std::nullopt;
+        if(!wallet::recover_public(current->chain,current->commitment,wrapping_key,envelope))
+            return std::nullopt;
         CMutableTransaction staged(unsigned_tx);
         for(std::uint32_t i=0;i<staged.vin.size();++i) {
             tx::Digest bound{};
@@ -125,7 +123,7 @@ std::optional<CMutableTransaction> SignApprovedSpend(
                 static_cast<std::uint32_t>(staged.vin.size()),bound)!=tx::Result::ok)
                 return std::nullopt;
             const auto witness=wallet::sign_candidate(current->chain,current->commitment,
-                bound,wrapping_key,record->encrypted);
+                bound,wrapping_key,envelope);
             if(!witness) return std::nullopt;
             const auto fields=tx::parse_witness(*witness);
             if(!fields) return std::nullopt;
@@ -140,6 +138,17 @@ std::optional<CMutableTransaction> SignApprovedSpend(
         if(!after || *after!=approved) return std::nullopt;
         return staged;
     } catch(...) { return std::nullopt; }
+}
+
+// Preserve the isolated fixture API while sharing the actual signing path.
+std::optional<CMutableTransaction> SignApprovedSpend(
+    ::wallet::DatabaseBatch& batch,const CTransaction& unsigned_tx,
+    const CCoinsViewCache& coins,const uint256& genesis,int spend_height,
+    const SpendPreview& approved,CAmount max_fee,tx::Bytes wrapping_key) noexcept {
+    const auto record=ReadEncrypted(batch,approved.chain,approved.commitment);
+    if(!record) return std::nullopt;
+    return SignEnvelopeSpend(record->encrypted,unsigned_tx,coins,genesis,
+        spend_height,approved,max_fee,wrapping_key);
 }
 
 namespace {
@@ -544,6 +553,52 @@ std::optional<wallet::PublicPair> RecoverCustodyRecord(
             ::wallet::CKeyingMaterial wrap;
             if(!::wallet::DecryptSecret(key,record.wrapped_key,IV(commitment),wrap) || wrap.size()!=32) return false;
             result=wallet::recover_public(chain,commitment,wrap,record.envelope);
+            return result.has_value();
+        });
+        return ok?result:std::nullopt;
+    } catch(...) { return std::nullopt; }
+}
+namespace {
+bool ActiveWallet(ChainstateManager& manager,const ::wallet::CWallet& owner) {
+    const auto* tip=manager.ActiveChainstate().m_chain.Tip();
+    return tip && !manager.IsInitialBlockDownload() &&
+        manager.GetConsensus().QuantumShieldActiveAt(tip->nHeight) &&
+        Eligible(owner) && owner.GetLastBlockHash()==tip->GetBlockHash();
+}
+}
+std::optional<wallet_lab::SpendPreview> PreviewProtectedSpend(
+    ChainstateManager& manager,::wallet::CWallet& owner,
+    const CTransaction& unsigned_tx,const tx::Digest& commitment) noexcept {
+    try {
+        LOCK2(cs_main,owner.cs_wallet);
+        if(!ActiveWallet(manager,owner) ||
+           unsigned_tx.vin.size()>Consensus::Params::QUANTUMSHIELD_PROTECTED_INPUT_LIMIT ||
+           !RecoverCustodyRecord(manager,owner,commitment)) return std::nullopt;
+        return wallet_lab::CurrentPreview(manager,owner,unsigned_tx,commitment);
+    } catch(...) { return std::nullopt; }
+}
+std::optional<CMutableTransaction> SignProtectedSpend(
+    ChainstateManager& manager,::wallet::CWallet& owner,const CTransaction& unsigned_tx,
+    const wallet_lab::SpendPreview& approved,CAmount max_fee) noexcept {
+    try {
+        LOCK2(cs_main,owner.cs_wallet);
+        const auto preview=PreviewProtectedSpend(manager,owner,unsigned_tx,approved.commitment);
+        if(!preview || *preview!=approved || !MoneyRange(max_fee) || preview->fee>max_fee)
+            return std::nullopt;
+        const auto chain=Chain(manager);
+        std::optional<CMutableTransaction> result;
+        const bool ok=owner.WithEncryptionKey([&](const ::wallet::CKeyingMaterial& master) {
+            if(master.size()!=32) return false;
+            auto batch=owner.GetDatabase().MakeBatch();
+            CustodyRecord record;
+            if(!batch->Read(Key(chain,approved.commitment),record)) return false;
+            auto key=WrappingKey(master,chain,approved.commitment);
+            ::wallet::CKeyingMaterial wrap;
+            if(!::wallet::DecryptSecret(key,record.wrapped_key,IV(approved.commitment),wrap) ||
+               wrap.size()!=32) return false;
+            result=wallet_lab::SignEnvelopeSpend(record.envelope,unsigned_tx,
+                manager.ActiveChainstate().CoinsTip(),manager.GetConsensus().hashGenesisBlock,
+                approved.spend_height,approved,max_fee,wrap);
             return result.has_value();
         });
         return ok?result:std::nullopt;
