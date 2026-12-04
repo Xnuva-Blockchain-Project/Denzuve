@@ -24,6 +24,7 @@
 #include <wallet/wallet.h>
 #ifdef PROFUNDUS_NATIVE_WALLET_CUSTODY
 #include <wallet/profundus_records.h>
+#include <chainparams.h>
 #endif
 
 #include <atomic>
@@ -1121,10 +1122,13 @@ DBErrors WalletBatch::LoadWallet(CWallet* pwallet)
         if ((result = LoadWalletFlags(pwallet, *m_batch)) != DBErrors::LOAD_OK) return result;
         const bool protected_wallet = pwallet->IsWalletFlagSet(WALLET_FLAG_QUANTUMSHIELD);
 #ifdef PROFUNDUS_NATIVE_WALLET_CUSTODY
-        if (!profundus::wallet_native::CheckCustodyRecords(*m_batch, protected_wallet)) {
+        std::set<CScript> protected_scripts;
+        const uint256* genesis = protected_wallet ? &Params().GetConsensus().hashGenesisBlock : nullptr;
+        if (!profundus::wallet_native::CheckCustodyRecords(*m_batch, protected_wallet, genesis, &protected_scripts)) {
             pwallet->WalletLogPrintf("Invalid or missing native Quantum Shield key records\n");
             return DBErrors::CORRUPT;
         }
+        for (const auto& script : protected_scripts) pwallet->RegisterQuantumShieldScript(script);
 #else
         if (protected_wallet) return DBErrors::TOO_NEW;
 #endif
