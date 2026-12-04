@@ -139,6 +139,9 @@ if(XNUVA_ENABLE_RANDOMX)
     crypto/pow/randomx_wrong_seed_test.cpp
   )
   set_target_properties(xnuva_randomx_wrong_seed_test PROPERTIES OUTPUT_NAME xnuva-randomx-wrong-seed-test)
+  add_custom_target(xnuva-randomx-wrong-seed-test)
+  add_dependencies(xnuva-randomx-wrong-seed-test xnuva_randomx_wrong_seed_test)
+  # Transitional target for existing qualification callers.
   add_custom_target(tao-randomx-wrong-seed-test)
   add_dependencies(tao-randomx-wrong-seed-test xnuva_randomx_wrong_seed_test)
   target_link_libraries(xnuva_randomx_wrong_seed_test PRIVATE
@@ -152,6 +155,9 @@ if(XNUVA_ENABLE_RANDOMX)
     crypto/pow/randomx_selftest.cpp
   )
   set_target_properties(xnuva_randomx_selftest PROPERTIES OUTPUT_NAME xnuva-randomx-selftest)
+  add_custom_target(xnuva-randomx-selftest)
+  add_dependencies(xnuva-randomx-selftest xnuva_randomx_selftest)
+  # Transitional target for existing qualification callers.
   add_custom_target(tao-randomx-selftest)
   add_dependencies(tao-randomx-selftest xnuva_randomx_selftest)
   target_link_libraries(xnuva_randomx_selftest PRIVATE
@@ -582,6 +588,9 @@ if(BUILD_DAEMON)
     test/headerssync_regression_translation.cpp
   )
   set_target_properties(xnuva_headerssync_regression PROPERTIES OUTPUT_NAME xnuva-headerssync-regression)
+  add_custom_target(xnuva-headerssync-regression)
+  add_dependencies(xnuva-headerssync-regression xnuva_headerssync_regression)
+  # Transitional target for existing qualification callers.
   add_custom_target(taox-headerssync-regression)
   add_dependencies(taox-headerssync-regression xnuva_headerssync_regression)
 

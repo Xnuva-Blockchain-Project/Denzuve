@@ -3,7 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <headerssync.h>
-#include <tao/consensus/pow_batch_validation.h>
+#include <consensus/pow/pow_batch_validation.h>
 #include <optional>
 
 #include <logging.h>
@@ -54,7 +54,7 @@ HeadersSyncState::HeadersSyncState(NodeId id,
             chain_start.nHeight >= 0) {
             const int next_height = chain_start.nHeight + 1;
             const auto seed_height =
-                taox::consensus::RandomXSeedHeight(
+                xnuva::consensus_pow::RandomXSeedHeight(
                     next_height, m_consensus_params);
 
             if (seed_height) {
@@ -153,7 +153,7 @@ HeadersSyncState::ProcessingResult HeadersSyncState::ProcessNextHeaders(
         // we'll return a batch of headers to the caller for processing.
         ret.success = true;
 
-        std::optional<taox::consensus::RandomXSeedTracker>
+        std::optional<xnuva::consensus_pow::RandomXSeedTracker>
             redownload_candidate;
 
         if (m_consensus_params.randomx_activation_height != -1) {
@@ -164,7 +164,7 @@ HeadersSyncState::ProcessingResult HeadersSyncState::ProcessNextHeaders(
                     m_taox_redownload_seed_tracker);
 
                 ret.success =
-                    taox::consensus::ValidateContextualPoWBatch(
+                    xnuva::consensus_pow::ValidateContextualPoWBatch(
                         *redownload_candidate,
                         received_headers,
                         m_consensus_params);
@@ -237,7 +237,7 @@ bool HeadersSyncState::VerifyIncomingPresyncPoW(
     // session's seed, commitments, height, or chain work here.
     auto candidate = m_taox_seed_tracker;
 
-    return taox::consensus::ValidateContextualPoWBatch(
+    return xnuva::consensus_pow::ValidateContextualPoWBatch(
         candidate, headers, m_consensus_params);
 }
 
@@ -264,7 +264,7 @@ bool HeadersSyncState::VerifyIncomingRedownloadPoW(
     // commitments, difficulty transitions and work.
     auto candidate = m_taox_redownload_seed_tracker;
 
-    return taox::consensus::ValidateContextualPoWBatch(
+    return xnuva::consensus_pow::ValidateContextualPoWBatch(
         candidate, headers, m_consensus_params);
 }
 
@@ -294,7 +294,7 @@ bool HeadersSyncState::ValidateAndStoreHeadersCommitments(std::span<const CBlock
     //
     // The candidate is committed only after all presync checks
     // succeed. The mainnet Scrypt-only path is unchanged.
-    std::optional<taox::consensus::RandomXSeedTracker>
+    std::optional<xnuva::consensus_pow::RandomXSeedTracker>
         verified_candidate;
 
     if (m_consensus_params.randomx_activation_height != -1) {
@@ -307,7 +307,7 @@ bool HeadersSyncState::ValidateAndStoreHeadersCommitments(std::span<const CBlock
 
         verified_candidate.emplace(m_taox_seed_tracker);
 
-        if (!taox::consensus::ValidateContextualPoWBatch(
+        if (!xnuva::consensus_pow::ValidateContextualPoWBatch(
                 *verified_candidate,
                 headers,
                 m_consensus_params)) {

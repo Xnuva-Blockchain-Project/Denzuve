@@ -5,7 +5,7 @@
 #include <chain.h>
 #include <chainparams.h>
 #include <pow.h>
-#include <tao/consensus/pow_algorithm.h>
+#include <consensus/pow/pow_algorithm.h>
 #include <test/util/random.h>
 #include <test/util/common.h>
 #include <test/util/setup_common.h>
@@ -221,9 +221,9 @@ BOOST_AUTO_TEST_CASE(taox_randomx_activation_boundary)
     BOOST_REQUIRE_EQUAL(params.randomx_activation_height, 6000);
     BOOST_REQUIRE_EQUAL(params.randomx_seed_epoch_length, 2048);
 
-    using taox::consensus::PoWAlgorithm;
-    using taox::consensus::SelectPoWAlgorithm;
-    using taox::consensus::RandomXSeedHeight;
+    using xnuva::consensus_pow::PoWAlgorithm;
+    using xnuva::consensus_pow::SelectPoWAlgorithm;
+    using xnuva::consensus_pow::RandomXSeedHeight;
 
     BOOST_REQUIRE(SelectPoWAlgorithm(5999, params));
     BOOST_CHECK(*SelectPoWAlgorithm(5999, params) == PoWAlgorithm::Scrypt);

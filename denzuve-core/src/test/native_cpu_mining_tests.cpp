@@ -5,7 +5,7 @@
 #include <script/script.h>
 #include <pow.h>
 #include <primitives/block.h>
-#include <tao/crypto/randomx.h>
+#include <crypto/pow/randomx.h>
 #include <test/util/setup_common.h>
 #include <validation.h>
 #include <boost/test/unit_test.hpp>

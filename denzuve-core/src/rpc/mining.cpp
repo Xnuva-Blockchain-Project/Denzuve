@@ -24,8 +24,8 @@
 #include <node/miner.h>
 #include <node/warnings.h>
 #include <policy/ephemeral_policy.h>
-#include <tao/consensus/pow_algorithm.h>
-#include <tao/crypto/randomx.h>
+#include <consensus/pow/pow_algorithm.h>
+#include <crypto/pow/randomx.h>
 #include <pow.h>
 #include <rpc/blockchain.h>
 #include <rpc/mining.h>
@@ -138,7 +138,7 @@ static RPCHelpMan getnetworkhashps()
 
 struct RandomXMiningContext {
     std::optional<uint256> seed;
-    std::unique_ptr<tao::experimental::RandomXFullHasher> hasher;
+    std::unique_ptr<xnuva::pow::RandomXFullHasher> hasher;
 };
 
 static bool GenerateBlock(ChainstateManager& chainman, CBlock&& block, uint64_t& max_tries, std::shared_ptr<const CBlock>& block_out, bool process_new_block, RandomXMiningContext& mining_context)
@@ -148,7 +148,7 @@ static bool GenerateBlock(ChainstateManager& chainman, CBlock&& block, uint64_t&
 
     // Select the algorithm and seed from the candidate's own ancestry.
     // Resolve them under cs_main; do not hold the lock while hashing.
-    taox::consensus::PoWAlgorithm algorithm;
+    xnuva::consensus_pow::PoWAlgorithm algorithm;
     std::optional<uint256> randomx_seed;
     {
         LOCK(cs_main);
@@ -161,7 +161,7 @@ static bool GenerateBlock(ChainstateManager& chainman, CBlock&& block, uint64_t&
         }
 
         const int height = parent->nHeight + 1;
-        const auto selected = taox::consensus::SelectPoWAlgorithm(
+        const auto selected = xnuva::consensus_pow::SelectPoWAlgorithm(
             height, chainman.GetConsensus());
 
         if (!selected) {
@@ -170,8 +170,8 @@ static bool GenerateBlock(ChainstateManager& chainman, CBlock&& block, uint64_t&
         }
         algorithm = *selected;
 
-        if (algorithm == taox::consensus::PoWAlgorithm::RandomX) {
-            const auto seed_height = taox::consensus::RandomXSeedHeight(
+        if (algorithm == xnuva::consensus_pow::PoWAlgorithm::RandomX) {
+            const auto seed_height = xnuva::consensus_pow::RandomXSeedHeight(
                 height, chainman.GetConsensus());
 
             if (!seed_height || *seed_height > parent->nHeight) {
@@ -206,7 +206,7 @@ static bool GenerateBlock(ChainstateManager& chainman, CBlock&& block, uint64_t&
             };
 
             mining_context.hasher =
-                std::make_unique<tao::experimental::RandomXFullHasher>(
+                std::make_unique<xnuva::pow::RandomXFullHasher>(
                     std::as_bytes(seed_bytes), 1);
 
             mining_context.seed = randomx_seed;
@@ -217,7 +217,7 @@ static bool GenerateBlock(ChainstateManager& chainman, CBlock&& block, uint64_t&
 
     while (max_tries > 0 && !chainman.m_interrupt) {
         const uint256 pow_hash =
-            algorithm == taox::consensus::PoWAlgorithm::RandomX
+            algorithm == xnuva::consensus_pow::PoWAlgorithm::RandomX
                 ? mining_context.hasher->HashHeader(block)
                 : block.GetPoWHash();
 

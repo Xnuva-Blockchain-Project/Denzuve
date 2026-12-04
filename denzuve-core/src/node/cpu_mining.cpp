@@ -14,8 +14,8 @@
 #include <random.h>
 #include <rpc/blockchain.h>
 #include <script/script.h>
-#include <tao/consensus/pow_algorithm.h>
-#include <tao/crypto/randomx.h>
+#include <consensus/pow/pow_algorithm.h>
+#include <crypto/pow/randomx.h>
 #include <util/chaintype.h>
 #include <util/signalinterrupt.h>
 #include <validation.h>
@@ -31,7 +31,7 @@ namespace node {
 namespace {
 using namespace xnuva::mining;
 using namespace std::chrono_literals;
-using taox::consensus::PoWAlgorithm;
+using xnuva::consensus_pow::PoWAlgorithm;
 using Clock = std::chrono::steady_clock;
 constexpr uint256 REGTEST_GENESIS{"3feecd2d848a559f804e7738b06cff4b9cfa64e274756854c2983918a89af1ec"};
 
@@ -131,7 +131,7 @@ class NativeAdapter final : public Adapter {
     unsigned threads;
     std::shared_ptr<const Candidate> current;
     std::optional<uint256> dataset_seed;
-    std::unique_ptr<tao::experimental::RandomXFullHasher> dataset;
+    std::unique_ptr<xnuva::pow::RandomXFullHasher> dataset;
     std::atomic<CAmount> accepted_coinbase_value{0};
 public:
     NativeAdapter(NodeContext& node, const CScript& script, unsigned count)
@@ -168,11 +168,11 @@ public:
             LOCK(cs_main);
             auto* tip=chain.ActiveChain().Tip();
             if (!tip || tip->GetBlockHash()!=next->block.hashPrevBlock) return {};
-            auto algorithm=taox::consensus::SelectPoWAlgorithm(tip->nHeight+1,chain.GetConsensus());
+            auto algorithm=xnuva::consensus_pow::SelectPoWAlgorithm(tip->nHeight+1,chain.GetConsensus());
             if (!algorithm) throw std::runtime_error("invalid mining algorithm");
             next->algorithm=*algorithm==PoWAlgorithm::RandomX?"RandomX V2":"Scrypt";
             if (*algorithm==PoWAlgorithm::RandomX) {
-                auto height=taox::consensus::RandomXSeedHeight(tip->nHeight+1,chain.GetConsensus());
+                auto height=xnuva::consensus_pow::RandomXSeedHeight(tip->nHeight+1,chain.GetConsensus());
                 if (!height || *height>tip->nHeight) throw std::runtime_error("invalid seed height");
                 auto* seed=tip->GetAncestor(static_cast<int>(*height));
                 if (!seed || !seed->phashBlock || !seed->IsValid(BLOCK_VALID_TREE)) throw std::runtime_error("invalid seed ancestor");
@@ -196,8 +196,8 @@ public:
             if (next->seed) {
                 const std::span<const unsigned char> bytes{next->seed->data(),next->seed->size()};
                 try {
-                    dataset=std::make_unique<tao::experimental::RandomXFullHasher>(std::as_bytes(bytes),threads,stop);
-                } catch (const tao::experimental::MiningPreparationCancelled&) {
+                    dataset=std::make_unique<xnuva::pow::RandomXFullHasher>(std::as_bytes(bytes),threads,stop);
+                } catch (const xnuva::pow::MiningPreparationCancelled&) {
                     if (stop.stop_requested()) return {};
                     throw;
                 }
@@ -232,7 +232,7 @@ public:
             auto* tip=chain.ActiveChain().Tip();
             if (!tip || tip->GetBlockHash()!=block.hashPrevBlock) return Submission::stale;
         }
-        auto proof=job.seed?tao::experimental::RandomXHeaderHashV2(block,*job.seed):block.GetPoWHash();
+        auto proof=job.seed?xnuva::pow::RandomXHeaderHashV2(block,*job.seed):block.GetPoWHash();
         if (!CheckProofOfWork(proof,block.nBits,chain.GetConsensus()))
             throw std::runtime_error("local proof mismatch");
         if (stop.stop_requested() || !MiningReady(context, &block.hashPrevBlock)) return Submission::stale;
