@@ -27,6 +27,7 @@ class CBlockUndo;
 class CFeeRate;
 class CRPCCommand;
 class CScheduler;
+class ChainstateManager;
 class Coin;
 class uint256;
 enum class MemPoolRemovalReason;
@@ -118,6 +119,9 @@ class Chain
 {
 public:
     virtual ~Chain() = default;
+
+    //! Local native protected-wallet bridge. Remote clients have no direct chainstate access.
+    virtual ChainstateManager* localChainstateManager() { return nullptr; }
 
     //! Get current chain height, not including genesis block (returns 0 if
     //! chain only contains genesis block, nullopt if chain does not contain
