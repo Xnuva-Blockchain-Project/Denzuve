@@ -105,7 +105,7 @@ CpuMiningPage::CpuMiningPage(interfaces::Node& node,std::function<WalletModel*()
     title->setFont(font);
     layout->addWidget(title);
     auto* note=new QLabel(Params().GetChainType()==ChainType::MAIN
-        ?tr("Mainnet mining requires explicit startup permission, a synchronised node and connected peers. Mining uses electricity and generates heat. Rewards are not guaranteed.")
+        ?tr("Mainnet mining requires a synchronised node and connected peers. Mining begins only when you choose Start. Mining uses electricity and generates heat. Rewards are not guaranteed.")
         :tr("Regtest mining only. Test rewards have no monetary value. Mining is off until you choose Start."),this);
     note->setWordWrap(true);
     layout->addWidget(note);
