@@ -226,8 +226,8 @@ if(DENZUVE_ENABLE_QUANTUMSHIELD)
   target_sources(test_bitcoin PRIVATE profundus_adapter_tests.cpp)
   target_link_libraries(test_bitcoin profundus_wallet_keys OpenSSL::Crypto)
   if(ENABLE_WALLET)
-    # Disposable storage bridge only: never link into a production wallet.
-    target_sources(test_bitcoin PRIVATE profundus_wallet_recovery_tests.cpp profundus_native_wallet_tests.cpp ../wallet/profundus_records.cpp)
+    # Reuse the candidate bridge linked by bitcoin_wallet.
+    target_sources(test_bitcoin PRIVATE profundus_wallet_recovery_tests.cpp profundus_native_wallet_tests.cpp)
     target_link_libraries(test_bitcoin bitcoin_wallet)
   endif()
 endif()
