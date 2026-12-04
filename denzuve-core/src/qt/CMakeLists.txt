@@ -80,16 +80,16 @@ unset(warn_flags)
 add_library(xnuva_core_gui STATIC EXCLUDE_FROM_ALL
   bantablemodel.cpp
   bantablemodel.h
-  bitcoin.cpp
-  bitcoin.h
-  bitcoinaddressvalidator.cpp
-  bitcoinaddressvalidator.h
-  bitcoinamountfield.cpp
-  bitcoinamountfield.h
-  bitcoingui.cpp
-  bitcoingui.h
-  bitcoinunits.cpp
-  bitcoinunits.h
+  wallet_application.cpp
+  wallet_application.h
+  address_validator.cpp
+  address_validator.h
+  amount_field.cpp
+  amount_field.h
+  wallet_window.cpp
+  wallet_window.h
+  currency_units.cpp
+  currency_units.h
   clientmodel.cpp
   clientmodel.h
   csvmodelwriter.cpp
@@ -324,7 +324,7 @@ target_link_libraries(xnuva_wallet_gui
   xnuva_core_node
 )
 
-import_plugins(bitcoin-qt)
+import_plugins(xnuva_wallet_gui)
 install_binary_component(bitcoin-qt TARGET xnuva_wallet_gui HAS_MANPAGE)
 if(WIN32)
   set_target_properties(xnuva_wallet_gui PROPERTIES WIN32_EXECUTABLE TRUE)
@@ -341,7 +341,7 @@ if(ENABLE_IPC)
     xnuva_core_node
     bitcoin_ipc
   )
-  import_plugins(bitcoin-gui)
+  import_plugins(xnuva_gui_ipc)
   install_binary_component(bitcoin-gui TARGET xnuva_gui_ipc INTERNAL)
   if(WIN32)
     set_target_properties(xnuva_gui_ipc PROPERTIES WIN32_EXECUTABLE TRUE)

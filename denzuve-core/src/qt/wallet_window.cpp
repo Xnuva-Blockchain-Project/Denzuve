@@ -4,12 +4,12 @@
 
 #include <bitcoin-build-config.h> // IWYU pragma: keep
 
-#include <qt/bitcoingui.h>
+#include <qt/wallet_window.h>
 #ifdef DENZUVE_NATIVE_CPU_MINING
 #include <qt/cpuminingdialog.h>
 #endif
 
-#include <qt/bitcoinunits.h>
+#include <qt/currency_units.h>
 #include <qt/clientmodel.h>
 #include <qt/createwalletdialog.h>
 #include <qt/guiconstants.h>
