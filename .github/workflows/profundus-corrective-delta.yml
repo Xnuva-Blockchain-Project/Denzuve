@@ -1,0 +1,61 @@
+name: Denzuve Profundus corrective delta compile
+on:
+  push:
+    branches: [development/profundus-parallel-correction-20261204]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: corrective-delta-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+jobs:
+  changed-objects:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 45
+    steps:
+      - name: Install existing qualification toolchain
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake ninja-build pkgconf python3 libevent-dev libboost-dev libsqlite3-dev libssl-dev openssl qt6-base-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools libgl-dev libqrencode-dev
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify exact source and prepare dependencies
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git submodule update --init modules/localisation
+          test "$(git -C modules/localisation rev-parse HEAD)" = e78d15a0db30585363ff8e4363e07c20d72c1c45
+          python3 -B -c 'import ast,pathlib; ast.parse(pathlib.Path("programme/qualification/denzuve-profundus/run_t620.py").read_text())'
+          cmake -P programme/qualification/denzuve-profundus/identity_contract.cmake
+      - name: Configure full required native feature set
+        run: |
+          cmake -G Ninja -S taox-core -B /tmp/profundus-delta -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DDENZUVE_NATIVE_CPU_MINING=ON -DDENZUVE_ENABLE_QUANTUMSHIELD=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=ON -DBUILD_GUI_TESTS=ON -DXNUVA_SHARED_LOCALISATION=ON -DWITH_CCACHE=OFF -DWITH_DBUS=OFF -DWITH_QRENCODE=OFF
+      - name: Compile corrective translation units only
+        run: |
+          python3 -B - <<'PY'
+          import subprocess
+          build="/tmp/profundus-delta"
+          inventory=subprocess.check_output(["ninja","-C",build,"-t","targets","all"],text=True)
+          targets=[line.split(": ",1)[0] for line in inventory.splitlines() if ": " in line]
+          required={
+              "bitcoin_node":["validation.cpp","node/miner.cpp","node/cpu_mining.cpp","node/profundus_adapter.cpp","rpc/blockchain.cpp","init.cpp","node/interfaces.cpp"],
+              "bitcoin_wallet":["profundus_records.cpp"],
+              "bitcoinqt":["bitcoingui.cpp","cpuminingdialog.cpp"],
+              "test_util":["setup_common.cpp"],
+              "test_bitcoin":["native_cpu_mining_tests.cpp","profundus_adapter_tests.cpp","profundus_native_wallet_tests.cpp"],
+          }
+          chosen=[]
+          for target,files in required.items():
+              for file in files:
+                  matches=[t for t in targets if f"CMakeFiles/{target}.dir/" in t and t.endswith("/"+file+".o")]
+                  if len(matches)!=1:
+                      raise SystemExit(f"Unexpected object inventory: {target}/{file}: {matches}")
+                  chosen.extend(matches)
+          print("\n".join(chosen),flush=True)
+          subprocess.run(["ninja","-C",build,"-j2",*chosen],check=True)
+          PY
+          echo 'Compile-only evidence. No native test suites executed, no release qualification claimed.'
