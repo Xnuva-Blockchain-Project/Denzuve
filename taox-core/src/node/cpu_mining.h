@@ -27,7 +27,7 @@ struct CpuMiningNetworkStatus {
     CAmount next_subsidy{};
 };
 std::optional<CpuMiningNetworkStatus> GetCpuMiningNetworkStatus(NodeContext& node);
-// Only the exact Denzuve regtest chain is eligible. Mainnet is always denied.
+// Mainnet manual mining requires canonical chain identity and live readiness; regtest is isolated.
 bool CpuMiningReady(NodeContext& node);
 // Local in-process CPU mining candidate. The owner must destroy it before
 // node shutdown tears down chainstate. No wallet or RPC credentials retained.
