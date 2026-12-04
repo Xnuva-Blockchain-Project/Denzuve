@@ -145,4 +145,8 @@ struct CustodyRecord {
 [[nodiscard]] std::optional<CMutableTransaction> SignProtectedSpend(
     ChainstateManager& manager, ::wallet::CWallet& owner, const CTransaction& unsigned_tx,
     const wallet_lab::SpendPreview& approved, CAmount max_fee) noexcept;
+// Verified explicit outpoint inventory, not automatic wallet discovery.
+[[nodiscard]] std::optional<wallet_lab::OwnershipSnapshot> InspectCustodyOutputs(
+    ChainstateManager& manager, ::wallet::CWallet& owner,
+    const tx::Digest& commitment, const std::vector<COutPoint>& points) noexcept;
 }
