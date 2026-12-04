@@ -5,6 +5,9 @@
 #include <bitcoin-build-config.h> // IWYU pragma: keep
 
 #include <qt/bitcoingui.h>
+#ifdef DENZUVE_NATIVE_CPU_MINING
+#include <qt/cpuminingdialog.h>
+#endif
 
 #include <qt/bitcoinunits.h>
 #include <qt/clientmodel.h>
@@ -122,7 +125,13 @@ BitcoinGUI::BitcoinGUI(interfaces::Node& node, const PlatformStyle *_platformSty
             this->message(title, message, style);
         });
         connect(walletFrame, &WalletFrame::currentWalletSet, [this] { updateWalletStatus(); });
+#ifdef DENZUVE_NATIVE_CPU_MINING
+        m_wallet_pages = new QStackedWidget(this);
+        m_wallet_pages->addWidget(walletFrame);
+        setCentralWidget(m_wallet_pages);
+#else
         setCentralWidget(walletFrame);
+#endif
     } else
 #endif // ENABLE_WALLET
     {
@@ -235,6 +244,9 @@ BitcoinGUI::BitcoinGUI(interfaces::Node& node, const PlatformStyle *_platformSty
 
 BitcoinGUI::~BitcoinGUI()
 {
+#ifdef DENZUVE_NATIVE_CPU_MINING
+    m_cpu_mining.reset();
+#endif
     // Unsubscribe from notifications from core
     unsubscribeFromCoreSignals();
 
@@ -282,6 +294,14 @@ void BitcoinGUI::createActions()
     historyAction->setCheckable(true);
     historyAction->setShortcut(QKeySequence(QStringLiteral("Alt+4")));
     tabGroup->addAction(historyAction);
+#ifdef DENZUVE_NATIVE_CPU_MINING
+    m_mining_action = new QAction(platformStyle->SingleColorIcon(":/icons/tx_mined"), tr("&Mining"), this);
+    m_mining_action->setStatusTip(tr("Manage CPU mining"));
+    m_mining_action->setCheckable(true);
+    m_mining_action->setShortcut(QKeySequence(QStringLiteral("Alt+5")));
+    tabGroup->addAction(m_mining_action);
+    connect(m_mining_action, &QAction::triggered, this, &BitcoinGUI::gotoMiningPage);
+#endif
 
 #ifdef ENABLE_WALLET
     // These showNormalIfMinimized are needed because Send Coins and Receive Coins
@@ -637,6 +657,9 @@ void BitcoinGUI::createToolBars()
         toolbar->addAction(sendCoinsAction);
         toolbar->addAction(receiveCoinsAction);
         toolbar->addAction(historyAction);
+#ifdef DENZUVE_NATIVE_CPU_MINING
+        toolbar->addAction(m_mining_action);
+#endif
         overviewAction->setChecked(true);
 
 #ifdef ENABLE_WALLET
@@ -663,6 +686,13 @@ void BitcoinGUI::createToolBars()
 
 void BitcoinGUI::setClientModel(ClientModel *_clientModel, interfaces::BlockAndHeaderTipInfo* tip_info)
 {
+#ifdef DENZUVE_NATIVE_CPU_MINING
+    if (!_clientModel) {
+        if (m_wallet_pages) m_wallet_pages->setCurrentWidget(walletFrame);
+        m_cpu_mining.reset();
+        if (m_mining_action) m_mining_action->setEnabled(false);
+    }
+#endif
     this->clientModel = _clientModel;
     if(_clientModel)
     {
@@ -803,6 +833,9 @@ void BitcoinGUI::addWallet(WalletModel* walletModel)
 
 void BitcoinGUI::removeWallet(WalletModel* walletModel)
 {
+#ifdef DENZUVE_NATIVE_CPU_MINING
+    if (m_cpu_mining) m_cpu_mining->requestStop();
+#endif
     if (!walletFrame) return;
 
     labelWalletHDStatusIcon->hide();
@@ -825,6 +858,9 @@ void BitcoinGUI::removeWallet(WalletModel* walletModel)
 void BitcoinGUI::setCurrentWallet(WalletModel* wallet_model)
 {
     if (!walletFrame || !m_wallet_controller) return;
+#ifdef DENZUVE_NATIVE_CPU_MINING
+    if (m_cpu_mining && walletFrame->currentWalletModel() != wallet_model) m_cpu_mining->requestStop();
+#endif
     walletFrame->setCurrentWallet(wallet_model);
     for (int index = 0; index < m_wallet_selector->count(); ++index) {
         if (m_wallet_selector->itemData(index).value<WalletModel*>() == wallet_model) {
@@ -843,6 +879,9 @@ void BitcoinGUI::setCurrentWalletBySelectorIndex(int index)
 
 void BitcoinGUI::removeAllWallets()
 {
+#ifdef DENZUVE_NATIVE_CPU_MINING
+    if (m_cpu_mining) m_cpu_mining->requestStop();
+#endif
     if(!walletFrame)
         return;
     setWalletActionsEnabled(false);
@@ -856,6 +895,13 @@ void BitcoinGUI::setWalletActionsEnabled(bool enabled)
     sendCoinsAction->setEnabled(enabled);
     receiveCoinsAction->setEnabled(enabled);
     historyAction->setEnabled(enabled && !isPrivacyModeActivated());
+#ifdef DENZUVE_NATIVE_CPU_MINING
+    m_mining_action->setEnabled(enabled);
+    if (!enabled && m_wallet_pages) {
+        m_wallet_pages->setCurrentWidget(walletFrame);
+        overviewAction->setChecked(true);
+    }
+#endif
     encryptWalletAction->setEnabled(enabled);
     backupWalletAction->setEnabled(enabled);
     changePassphraseAction->setEnabled(enabled);
@@ -1005,27 +1051,61 @@ void BitcoinGUI::openClicked()
     }
 }
 
+#ifdef DENZUVE_NATIVE_CPU_MINING
+void BitcoinGUI::gotoMiningPage()
+{
+    if (!clientModel || !m_wallet_pages || !walletFrame->currentWalletModel()) {
+        gotoOverviewPage();
+        return;
+    }
+    if (!m_cpu_mining) {
+        m_cpu_mining = std::make_unique<CpuMiningPage>(m_node,
+            [this]{ return walletFrame->currentWalletModel(); }, m_wallet_pages);
+        m_wallet_pages->addWidget(m_cpu_mining.get());
+        connect(m_cpu_mining.get(), &CpuMiningPage::activityChanged, this,
+            [this](bool active, bool stopping) {
+                const auto text=stopping?tr("Mining (stopping)"):active?tr("Mining (active)"):tr("&Mining");
+                if (m_mining_action->text()!=text) m_mining_action->setText(text);
+            });
+    }
+    m_mining_action->setChecked(true);
+    m_wallet_pages->setCurrentWidget(m_cpu_mining.get());
+}
+#endif
+
 void BitcoinGUI::gotoOverviewPage()
 {
     overviewAction->setChecked(true);
+#ifdef DENZUVE_NATIVE_CPU_MINING
+    if (m_wallet_pages) m_wallet_pages->setCurrentWidget(walletFrame);
+#endif
     if (walletFrame) walletFrame->gotoOverviewPage();
 }
 
 void BitcoinGUI::gotoHistoryPage()
 {
     historyAction->setChecked(true);
+#ifdef DENZUVE_NATIVE_CPU_MINING
+    if (m_wallet_pages) m_wallet_pages->setCurrentWidget(walletFrame);
+#endif
     if (walletFrame) walletFrame->gotoHistoryPage();
 }
 
 void BitcoinGUI::gotoReceiveCoinsPage()
 {
     receiveCoinsAction->setChecked(true);
+#ifdef DENZUVE_NATIVE_CPU_MINING
+    if (m_wallet_pages) m_wallet_pages->setCurrentWidget(walletFrame);
+#endif
     if (walletFrame) walletFrame->gotoReceiveCoinsPage();
 }
 
 void BitcoinGUI::gotoSendCoinsPage(QString addr)
 {
     sendCoinsAction->setChecked(true);
+#ifdef DENZUVE_NATIVE_CPU_MINING
+    if (m_wallet_pages) m_wallet_pages->setCurrentWidget(walletFrame);
+#endif
     if (walletFrame) walletFrame->gotoSendCoinsPage(addr);
 }
 
@@ -1327,6 +1407,9 @@ void BitcoinGUI::changeEvent(QEvent *e)
         sendCoinsAction->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/send")));
         receiveCoinsAction->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/receiving_addresses")));
         historyAction->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/history")));
+#ifdef DENZUVE_NATIVE_CPU_MINING
+        if (m_mining_action) m_mining_action->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/tx_mined")));
+#endif
     }
 
     QMainWindow::changeEvent(e);
