@@ -10,6 +10,7 @@ class CCoinsViewCache;
 class ChainstateManager;
 namespace wallet { class CWallet; }
 #include <ios>
+#include <set>
 #include <utility>
 
 namespace profundus::wallet_lab {
@@ -131,7 +132,8 @@ struct CustodyRecord {
         if(version != 1 || !s.empty()) throw std::ios_base::failure("invalid native protected key record");
     }
 };
-[[nodiscard]] bool CheckCustodyRecords(::wallet::DatabaseBatch& batch, bool expected) noexcept;
+[[nodiscard]] bool CheckCustodyRecords(::wallet::DatabaseBatch& batch, bool expected,
+    const uint256* genesis=nullptr, std::set<CScript>* scripts=nullptr) noexcept;
 // Internal custody primitives only. No funding, address publication or
 // automatic migration before native ownership and recovery qualification.
 [[nodiscard]] std::optional<wallet::PublicPair> CreateCustodyRecord(
