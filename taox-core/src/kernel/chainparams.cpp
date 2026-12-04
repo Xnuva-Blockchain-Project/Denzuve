@@ -97,6 +97,8 @@ public:
         // Historical Scrypt remains mandatory through block 5999.
         consensus.randomx_activation_height = 6000;
         consensus.randomx_seed_epoch_length = 2048;
+        // Owner-approved one-time reset to the existing proof-of-work limit.
+        consensus.randomx_initial_nbits = 0x1e0fffff;
         consensus.nPowTargetTimespan = 10 * 60;
         consensus.nPowTargetSpacing = 5 * 60;
         consensus.fPowAllowMinDifficultyBlocks = false;
