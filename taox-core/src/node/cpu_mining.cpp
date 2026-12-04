@@ -99,7 +99,17 @@ bool MiningReady(NodeContext& node, const uint256* expected_parent = nullptr)
     snapshot.initial_download = false;
     snapshot.chain_identity_valid = true; // exact regtest identity above
     snapshot.loading = chain.m_blockman.LoadingBlocks();
-    snapshot.scripts_valid = tip && tip->phashBlock && tip->IsValid(BLOCK_VALID_SCRIPTS);
+    // ConnectBlock deliberately skips scripts for the unspendable genesis.
+    // Accept only the exact connected regtest genesis at height zero, with
+    // native transaction validity and a matching UTXO best-block marker.
+    // Every post-genesis parent still requires full script validity.
+    const bool connected_genesis = tip && tip->phashBlock &&
+        tip->nHeight == 0 && tip->pprev == nullptr &&
+        tip->GetBlockHash() == REGTEST_GENESIS &&
+        tip->IsValid(BLOCK_VALID_TRANSACTIONS) &&
+        chain.ActiveChainstate().CoinsTip().GetBestBlock() == REGTEST_GENESIS;
+    snapshot.scripts_valid = tip && tip->phashBlock &&
+        (tip->IsValid(BLOCK_VALID_SCRIPTS) || connected_genesis);
     snapshot.active_tip_is_best_header = tip && tip == chain.m_best_header;
     snapshot.template_matches_current_parent = tip && tip->phashBlock &&
         (!expected_parent || tip->GetBlockHash() == *expected_parent);
