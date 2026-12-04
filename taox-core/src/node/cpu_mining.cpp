@@ -35,14 +35,14 @@ using taox::consensus::PoWAlgorithm;
 using Clock = std::chrono::steady_clock;
 constexpr uint256 REGTEST_GENESIS{"3feecd2d848a559f804e7738b06cff4b9cfa64e274756854c2983918a89af1ec"};
 
-// Mainnet requires explicit opt-in and independently qualified chain identity.
+// Mainnet manual mining is enabled unless explicitly disabled; canonical identity remains mandatory.
 // Retain isolated regtest exemptions; never inherit another chain's recovery policy.
 bool MiningReady(NodeContext& node, const uint256* expected_parent = nullptr)
 {
     if (!node.chainman || !node.args || node.chainman->m_interrupt) return false;
     auto& chain = *node.chainman;
     if (chain.GetParams().GetChainType() == ChainType::MAIN) {
-        if (!node.args->GetBoolArg("-enablemainnetmining", false)) return false;
+        if (!node.args->GetBoolArg("-enablemainnetmining", true)) return false;
         const auto& policy = tao::security::MAINNET_CHAIN_IDENTITY_POLICY;
         if (!tao::security::ProductionBlockCreationMayBeEnabled()) return false;
         const auto genesis_hash = uint256::FromHex(policy.genesis_hash);
