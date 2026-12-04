@@ -37,6 +37,10 @@ class UnitDisplayStatusBarControl;
 class WalletController;
 class WalletFrame;
 class WalletModel;
+class QStackedWidget;
+#ifdef DENZUVE_NATIVE_CPU_MINING
+class CpuMiningPage;
+#endif
 class HelpMessageDialog;
 class ModalOverlay;
 enum class SynchronizationState;
@@ -119,6 +123,12 @@ private:
     std::unique_ptr<interfaces::Handler> m_handler_question;
     ClientModel* clientModel = nullptr;
     WalletFrame* walletFrame = nullptr;
+#ifdef DENZUVE_NATIVE_CPU_MINING
+    std::unique_ptr<CpuMiningPage> m_cpu_mining;
+    QStackedWidget* m_wallet_pages{nullptr};
+    QAction* m_mining_action{nullptr};
+    void gotoMiningPage();
+#endif
 
     UnitDisplayStatusBarControl* unitDisplayControl = nullptr;
     GUIUtil::ThemedLabel* labelWalletEncryptionIcon = nullptr;
