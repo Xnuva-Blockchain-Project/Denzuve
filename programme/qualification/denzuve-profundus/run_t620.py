@@ -110,11 +110,29 @@ def main():
         options=["-DCMAKE_BUILD_TYPE=Release","-DTAO_ENABLE_RANDOMX=ON",
                  "-DDENZUVE_NATIVE_CPU_MINING=ON","-DDENZUVE_ENABLE_QUANTUMSHIELD=ON",
                  "-DENABLE_IPC=OFF","-DENABLE_WALLET=ON",
-                 "-DBUILD_TESTS=ON","-DBUILD_GUI=ON","-DXNUVA_SHARED_LOCALISATION=ON","-DWITH_CCACHE=OFF"]
+                 "-DBUILD_TESTS=ON","-DBUILD_GUI=ON","-DBUILD_GUI_TESTS=ON","-DXNUVA_SHARED_LOCALISATION=ON","-DWITH_CCACHE=OFF"]
         if a.openssl_root:
             options.append("-DOPENSSL_ROOT_DIR="+str(a.openssl_root.resolve(strict=True)))
         report["configure_options"]=options
         require("configure",["cmake","-S",ROOT/"taox-core","-B",build,*options])
+        cache = {}
+        for line in (build / "CMakeCache.txt").read_text().splitlines():
+            if line.startswith(("//", "#")) or "=" not in line:
+                continue
+            key_type, value = line.split("=", 1)
+            cache[key_type.split(":", 1)[0]] = value
+        required_on = ["TAO_ENABLE_RANDOMX","DENZUVE_NATIVE_CPU_MINING","DENZUVE_ENABLE_QUANTUMSHIELD","BUILD_GUI","BUILD_GUI_TESTS","BUILD_TESTS","ENABLE_WALLET","XNUVA_SHARED_LOCALISATION"]
+        bad = {key: cache.get(key) for key in required_on if cache.get(key) != "ON"}
+        for key in ("ENABLE_IPC", "PROFUNDUS_TEST_QUEUED_IMPORT_FAULT"):
+            if key in cache and cache[key] not in ("OFF", "FALSE", "0"):
+                bad[key] = cache[key]
+        report["configured_feature_preflight"] = {
+            "required": {key: cache.get(key) for key in required_on},
+            "unexpected": bad,
+            "pass": not bool(bad),
+        }
+        if bad:
+            raise RuntimeError("Production feature configuration mismatch: " + str(bad))
         pin_text=(ROOT/"taox-core/cmake/XnuvaModulePins.cmake").read_text()
         pins=dict(re.findall(r'^set\(XNUVA_([A-Z_]+)_REVISION "([0-9a-f]{40})"\)$',pin_text,re.M))
         report["configured_native_pins"]={}
