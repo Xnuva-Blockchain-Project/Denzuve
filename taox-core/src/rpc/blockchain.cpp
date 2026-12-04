@@ -3514,6 +3514,8 @@ static RPCHelpMan getquantumshieldinfo()
             {RPCResult::Type::BOOL, "candidate_wallet_built", "Whether the candidate wallet bridge is compiled"},
             {RPCResult::Type::BOOL, "fixture_enforcement_enabled", "Disposable internal regtest fixture enforcement only"},
             {RPCResult::Type::STR, "activation_status", "Production activation status"},
+            {RPCResult::Type::NUM, "activation_height", "Consensus activation height, or -1 if not scheduled"},
+            {RPCResult::Type::NUM, "protected_inputs_per_block", "Scheduled production protected-input limit"},
             {RPCResult::Type::BOOL, "legacy_outputs_protected", "Whether existing ordinary wallet outputs acquire hybrid protection automatically"},
             {RPCResult::Type::BOOL, "candidate_modules_built", "Whether the candidate modules are included in this build"},
             {RPCResult::Type::BOOL, "provider_available", "Whether the candidate ML-DSA provider is available locally (not a self-test or approval)"},
@@ -3526,19 +3528,28 @@ static RPCHelpMan getquantumshieldinfo()
         [](const RPCHelpMan&, const JSONRPCRequest& request) -> UniValue {
             auto& chainman=EnsureAnyChainman(request.context);
             UniValue result{UniValue::VOBJ};
-            result.pushKV("status", "not_integrated");
+            bool scheduled{false};
+            bool active{false};
+            int activation_height{-1};
             result.pushKV("schema_version", 1);
             {
                 LOCK(cs_main);
                 const auto* tip=chainman.ActiveChainstate().m_chain.Tip();
                 result.pushKV("chain",chainman.GetParams().GetChainTypeString());
                 result.pushKV("blocks",tip?tip->nHeight:-1);
+                const auto& consensus = chainman.GetConsensus();
+                scheduled = consensus.quantumshield_activation_height != std::numeric_limits<int>::max();
+                activation_height = scheduled ? consensus.quantumshield_activation_height : -1;
+                active = tip && consensus.QuantumShieldActiveAt(tip->nHeight);
                 result.pushKV("bestblockhash",tip?tip->GetBlockHash().GetHex():uint256{}.GetHex());
                 result.pushKV("fixture_enforcement_enabled",
                     chainman.GetParams().GetChainType()==ChainType::REGTEST &&
                     chainman.m_options.profundus_regtest_enforcement);
             }
-            result.pushKV("activation_status","not_configured");
+            result.pushKV("status", scheduled ? "consensus_scheduled_wallet_pending" : "not_integrated");
+            result.pushKV("activation_status", active ? "active" : scheduled ? "scheduled" : "not_configured");
+            result.pushKV("activation_height", activation_height);
+            result.pushKV("protected_inputs_per_block", static_cast<int>(Consensus::Params::QUANTUMSHIELD_PROTECTED_INPUT_LIMIT));
             result.pushKV("legacy_outputs_protected",false);
 #ifdef DENZUVE_ENABLE_QUANTUMSHIELD
             result.pushKV("candidate_native_paths_built",true);
@@ -3565,10 +3576,10 @@ static RPCHelpMan getquantumshieldinfo()
             result.pushKV("candidate_modules_built", false);
             result.pushKV("provider_available", false);
 #endif
-            result.pushKV("consensus_integrated", false);
+            result.pushKV("consensus_integrated", active);
             result.pushKV("protected_receiving_enabled", false);
             result.pushKV("protected_spending_enabled", false);
-            result.pushKV("notice", "Production Quantum Shield activation is not configured. Candidate fixture support does not protect existing wallet outputs or enable protected receiving or spending.");
+            result.pushKV("notice", "Native consensus schedule is reported independently of wallet readiness. Production protected receiving and spending are not yet available. Ordinary outputs do not acquire hybrid protection automatically.");
             return result;
         }
     };
