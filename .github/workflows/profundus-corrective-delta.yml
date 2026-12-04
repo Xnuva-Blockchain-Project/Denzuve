@@ -43,7 +43,7 @@ jobs:
           targets=[line.split(": ",1)[0] for line in inventory.splitlines() if ": " in line]
           required={
               "bitcoin_node":["validation.cpp","node/miner.cpp","node/cpu_mining.cpp","node/profundus_adapter.cpp","rpc/blockchain.cpp","init.cpp","node/interfaces.cpp"],
-              "bitcoin_common":["kernel/chainparams.cpp"],
+              "bitcoin_common":["pow.cpp","kernel/chainparams.cpp"],
               "bitcoin_wallet":["profundus_records.cpp"],
               "bitcoinqt":["bitcoingui.cpp","cpuminingdialog.cpp"],
               "test_util":["setup_common.cpp"],
