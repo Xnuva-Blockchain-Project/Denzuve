@@ -9,7 +9,7 @@ Denzuve Profundus is the next independent modernisation programme for Denzuve Co
 The software is not yet approved for production use,
 public mainnet deployment or mining with real funds.
 
-RandomX mainnet activation remains disabled.
+The corrective Profundus candidate contains the approved forward-only RandomX, witness and Quantum Shield activation at block 6,000. These are source parameters, not evidence of live activation or authorisation to deploy.
 
 The public [v0.9.0-alpha experimental pre-release](https://github.com/Xnuva-Blockchain-Project/Denzuve/releases/tag/v0.9.0-alpha) is preserved as a historical development milestone. No production release has been authorised.
 
@@ -58,7 +58,7 @@ for provenance and compatibility analysis.
 
 Active development branch:
 
-`development/denzuve-profundus`
+`development/profundus-parallel-correction-20261204` (current corrective candidate; `development/denzuve-profundus` remains a prior checkpoint)
 
 The initial `development/denzuve-modernisation` branch is retained as a superseded development checkpoint; new work belongs on the Profundus branch.
 
@@ -82,7 +82,7 @@ Reliability first. Release second.
 - Final graphical artwork and visual qualification
 - Review the existing immutable RandomX pin and qualify any proposed update
 - Review shared identity, mining, resilience, localisation and Quantum Shield integrations
-- Preserve historical Scrypt validation and keep new mainnet rules inactive until approved
+- Verify historical Scrypt validation and the approved forward activation boundary
 - Full regression and adversarial testing
 - Historical chain and legacy wallet compatibility
 - Independent network and proxy qualification

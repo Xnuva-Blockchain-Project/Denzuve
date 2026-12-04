@@ -1,0 +1,11 @@
+# Denzuve headless node configuration reference only.
+# No settings enabled. Do not copy over an existing configuration.
+# Review on an isolated host before authorising network use.
+#server=1
+#listen=1
+#port=31137
+#rpcport=31138
+#rpcbind=127.0.0.1
+#rpcallowip=127.0.0.1
+#txindex=1
+# Existing wallet and mining settings must be preserved.

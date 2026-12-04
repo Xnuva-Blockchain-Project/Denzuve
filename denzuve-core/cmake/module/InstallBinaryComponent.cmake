@@ -38,9 +38,12 @@ function(install_binary_component component)
     COMPONENT ${component}
   )
   if(INSTALL_MAN AND IC_HAS_MANPAGE)
-    install(FILES ${PROJECT_SOURCE_DIR}/doc/man/${component}.1
+    set(manpage "${XNUVA_MANPAGE_DIR}/${output_name}.1")
+    if(NOT EXISTS "${manpage}")
+      message(FATAL_ERROR "Missing canonical manual ${manpage}; prepare and review manuals for this build or disable INSTALL_MAN. Inherited manuals are not a fallback.")
+    endif()
+    install(FILES "${manpage}"
       DESTINATION ${CMAKE_INSTALL_MANDIR}/man1
-      RENAME ${output_name}.1
       COMPONENT ${component}
     )
   endif()

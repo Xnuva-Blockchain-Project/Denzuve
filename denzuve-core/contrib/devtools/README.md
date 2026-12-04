@@ -110,3 +110,7 @@ Example usage:
 
     cd .../src
     ../contrib/devtools/circular-dependencies.py {*,*/*,*/*/*}.{h,cpp}
+
+## Denzuve candidate packaging references
+
+Use `generate-config-reference.py --daemon /path/to/denzuved --output /new/path/denzuve.conf.example` to create a commented reference from the reviewed binary. Use `generate-manuals.py --manifest localisation/identity/denzuve.json --bin-dir /path/to/bin --output-dir /new/staging/directory` to generate candidate manuals and binary-hash evidence. Review before installing. The inherited generator instructions above are historical and are not Denzuve release procedures.

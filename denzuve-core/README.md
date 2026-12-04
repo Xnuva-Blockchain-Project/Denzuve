@@ -1,68 +1,51 @@
-# Modern TAO Revival draft source
+# Denzuve Core modernised application source
 
-**UNTESTED — DO NOT RELEASE — DO NOT CONNECT TO LIVE TAO**
+Development source for Denzuve Profundus (DZUV).
 
-This directory is the Bitcoin Core 31.1 mechanical migration overlay for the
-**existing TAO Revival blockchain**.
+Active source path: `denzuve-core/`.
 
-Authoritative TAO source:
+**NOT APPROVED FOR PRODUCTION DEPLOYMENT.**
 
-- branch: `tao-revival`
-- commit: `74216f33f634f5dde37e96805c72c63c181c52df`
+## Historical chain and foundation
 
-The older TAO legacy source is not authoritative for this migration.
+Denzuve preserves the original TAO Revival blockchain, not a new chain.
+The historical Revival source reference is branch `tao-revival`, commit
+`74216f33f634f5dde37e96805c72c63c181c52df`.
+The Bitcoin Core 31.1 migration foundation is
+`9be056a8a72b624dae9623b2f7bded92c2a21c91`.
 
-Pinned modern baseline:
+Preserve original genesis, network identifiers, ports, block IDs, Scrypt
+proof-of-work, legacy address/key compatibility and monetary rules.
+Historical 50 DZUV subsidy, 210,000-block halvings, 21 million ceiling
+and 20-block coinbase maturity remain subject to historical-chain qualification.
 
-- Bitcoin Core v31.1
-- commit: `9be056a8a72b624dae9623b2f7bded92c2a21c91`
+The corrective candidate contains the approved forward-only RandomX,
+witness and Quantum Shield activation at block 6,000. Source parameters
+do not establish live activation or release qualification.
 
-## Drafted
+## Shared components and branding
 
-- full Bitcoin Core 31.1 source available through `modern-core`;
-- authoritative Revival source snapshot;
-- standard double-SHA256 TAO block identifiers;
-- Scrypt `1024_1_1_256` Proof-of-Work;
-- Revival two-block / 5-minute / 10-minute retarget algorithm;
-- 50 TAO subsidy with 210,000-block halvings;
-- `MAX_MONEY = 21,000,000 TAO`;
-- 20-block coinbase maturity;
-- Revival 1 MB serialized-block ceiling;
-- original TAO mainnet genesis, magic, P2P/RPC ports and Base58 prefixes;
-- no PoS/staking machinery;
-- BIP30 preservation;
-- P2SH-only script verification;
-- CSV, SegWit, Taproot, BIP65 and BIP66 disabled;
-- version-1 block rejection from height 710,000;
-- serialized coinbase-height enforcement from height 710,000 via BIP34-height mapping;
-- Revival height-1 checkpoint;
-- Base58-only wallet address encoding;
-- modern Core validation changed to check Scrypt PoW instead of block ID;
-- CMake wiring for TAO Scrypt and subsidy modules.
+Build against exact reviewed module revisions. Do not advance dependency pins
+automatically. Internal source names follow Aurzola's neutral XNUVA architecture;
+currency-specific identity and monetary code remain Denzuve-specific.
 
-## Deliberately unresolved
+Public binaries: denzuve, denzuved, denzuve-cli, denzuve-qt,
+denzuve-wallet, denzuve-tx and denzuve-util.
 
-- Revival testnet: the authoritative source contains a blank genesis/checkpoint placeholder;
-- regtest definition;
-- modern seed conversion / live peer discovery;
-- final miner/RPC integration;
-- modern descriptor/SQLite wallet migration;
-- TAO branding/executable names;
-- compile fixes exposed by the first build;
-- exact restoration of the old optional `-checkpoints=0` behavior.
+## Development and packaging safety
 
-## Historical-chain gate
+Use isolated data directories and approved configurations. Do not open or
+migrate original wallets or blockchain data without verified backups and
+an authorised migration procedure. Do not install example services over
+live services. No wallet or mining settings are changed by this packaging batch.
 
-After the source migration is complete, the release candidate must:
+Use the candidate executable-based reference generators under contrib/devtools.
+Manual installation is opt-in and requires reviewed currency-specific pages.
+Windows and macOS packaging remain gated pending qualification.
 
-1. reproduce the original TAO genesis block;
-2. reproduce the original block IDs and Scrypt PoW hashes;
-3. validate the height-1 checkpoint;
-4. reproduce every historical difficulty transition;
-5. enforce 50 TAO / 210,000-block halvings and maturity 20;
-6. preserve old P2SH/BIP30/version rules;
-7. accept existing TAO Base58 keys and addresses;
-8. reindex from genesis to the existing live Revival-chain tip;
-9. produce the same UTXO/balance state as the authoritative Revival client.
+## Release qualification
 
-Failure of any item means the port is not TAO and must not be released.
+The Golden Standard requires historical chain and balance continuity,
+real-network block acceptance, wallet accounting, recovery and sustained
+operation before production release. See the repository-level README.
+Retain upstream copyright, historical records and applicable licences.
