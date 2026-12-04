@@ -114,6 +114,9 @@ struct Params {
     // A positive height enables RandomX from that block onward.
     int randomx_activation_height{-1};
     int randomx_seed_epoch_length{0};
+    // Nonzero specifies the exact compact target at the first RandomX block only.
+    // Zero preserves existing difficulty continuity on networks without a reset.
+    uint32_t randomx_initial_nbits{0};
 
     /** Proof of work parameters */
     uint256 powLimit;
