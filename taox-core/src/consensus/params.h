@@ -83,6 +83,16 @@ struct BIP9Deployment {
  * Parameters that influence chain consensus.
  */
 struct Params {
+    // Profundus v2 native witness deployment. Never use a local runtime
+    // option to select mainnet consensus rules.
+    int quantumshield_activation_height{std::numeric_limits<int>::max()};
+    static constexpr uint64_t QUANTUMSHIELD_PROTECTED_INPUT_LIMIT{32};
+    bool QuantumShieldActiveAt(int height) const noexcept
+    {
+        return height >= 0 && quantumshield_activation_height > 0 &&
+            quantumshield_activation_height != std::numeric_limits<int>::max() &&
+            height >= quantumshield_activation_height;
+    }
     uint256 hashGenesisBlock;
     int nSubsidyHalvingInterval;
     /**
