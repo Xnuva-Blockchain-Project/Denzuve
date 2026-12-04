@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include <wallet/profundus_records.h>
 #include <wallet/wallet.h>
+#include <wallet/walletdb.h>
 #include <wallet/crypter.h>
 #include <crypto/hmac_sha256.h>
 #include <kernel/chainparams.h>
@@ -428,6 +429,124 @@ std::optional<CMutableTransaction> SignMigration(ChainstateManager& manager,::wa
         const auto after=MigrationAtTip(manager,owner,unsigned_tx,approved.commitment);
         if(!after || *after!=approved) return std::nullopt;
         return signed_tx;
+    } catch(...) { return std::nullopt; }
+}
+}
+
+namespace profundus::wallet_native {
+namespace {
+using KeyType=std::pair<std::string,std::pair<tx::Digest,tx::Digest>>;
+KeyType Key(const tx::Digest& chain,const tx::Digest& commitment) {
+    return {RECORD_TYPE,{chain,commitment}};
+}
+tx::Digest Chain(const ChainstateManager& manager) {
+    tx::Digest chain{};
+    const auto& genesis=manager.GetConsensus().hashGenesisBlock;
+    std::copy(genesis.begin(),genesis.end(),chain.begin());
+    return chain;
+}
+::wallet::CKeyingMaterial WrappingKey(const ::wallet::CKeyingMaterial& master,
+    const tx::Digest& chain,const tx::Digest& commitment) {
+    static constexpr unsigned char domain[]="XNUVA-PROFUNDUS-NATIVE-OUTER-WRAP-V1";
+    ::wallet::CKeyingMaterial result(32);
+    CHMAC_SHA256(master.data(),master.size()).Write(domain,sizeof(domain)-1)
+        .Write(chain.data(),chain.size()).Write(commitment.data(),commitment.size()).Finalize(result.data());
+    return result;
+}
+uint256 IV(const tx::Digest& commitment) {
+    uint256 value;
+    std::copy(commitment.begin(),commitment.end(),value.begin());
+    return value;
+}
+bool Eligible(const ::wallet::CWallet& owner) {
+    return owner.HaveChain() && owner.GetDatabase().Format()=="sqlite" &&
+        owner.HasEncryptionKeys() && owner.HaveCryptedKeys() && !owner.IsLocked() &&
+        !owner.IsWalletFlagSet(::wallet::WALLET_FLAG_DISABLE_PRIVATE_KEYS) &&
+        !owner.IsWalletFlagSet(::wallet::WALLET_FLAG_EXTERNAL_SIGNER);
+}
+}
+bool CheckCustodyRecords(::wallet::DatabaseBatch& batch,bool expected) noexcept {
+    try {
+        DataStream prefix;
+        prefix << std::string(RECORD_TYPE);
+        auto cursor=batch.GetNewPrefixCursor(prefix);
+        if(!cursor) return false;
+        bool found=false;
+        for(;;) {
+            DataStream key,value;
+            const auto status=cursor->Next(key,value);
+            if(status==::wallet::DatabaseCursor::Status::DONE) return found==expected;
+            if(status!=::wallet::DatabaseCursor::Status::MORE || !expected) return false;
+            KeyType identity;
+            CustodyRecord record;
+            key >> identity;
+            value >> record;
+            if(!key.empty() || identity.first!=RECORD_TYPE) return false;
+            // The shared envelope binds these public identifiers in its authenticated header.
+            if(!std::equal(identity.second.first.begin(),identity.second.first.end(),record.envelope.begin()+4) ||
+               !std::equal(identity.second.second.begin(),identity.second.second.end(),record.envelope.begin()+36))
+                return false;
+            found=true;
+        }
+    } catch(...) { return false; }
+}
+std::optional<wallet::PublicPair> CreateCustodyRecord(
+    ChainstateManager& manager,::wallet::CWallet& owner) noexcept {
+    try {
+        LOCK2(cs_main,owner.cs_wallet);
+        auto* tip=manager.ActiveChainstate().m_chain.Tip();
+        if(!tip || !manager.GetConsensus().QuantumShieldActiveAt(tip->nHeight) ||
+           !Eligible(owner) || owner.GetLastBlockHash()!=tip->GetBlockHash()) return std::nullopt;
+        const auto chain=Chain(manager);
+        std::optional<wallet::PublicPair> result;
+        const bool ok=owner.WithEncryptionKey([&](const ::wallet::CKeyingMaterial& master) {
+            if(master.size()!=32) return false;
+            ::wallet::CKeyingMaterial wrap(32);
+            GetStrongRandBytes(wrap);
+            const auto created=wallet::generate(chain,wrap);
+            if(!created) return false;
+            const auto& commitment=created->public_pair.commitment;
+            auto key=WrappingKey(master,chain,commitment);
+            std::vector<unsigned char> cipher;
+            if(!::wallet::EncryptSecret(key,wrap,IV(commitment),cipher) || cipher.size()!=48 ||
+               !wallet::recover_public(chain,commitment,wrap,created->encrypted)) return false;
+            CustodyRecord record;
+            std::copy(cipher.begin(),cipher.end(),record.wrapped_key.begin());
+            record.envelope=created->encrypted;
+            auto batch=owner.GetDatabase().MakeBatch();
+            const uint64_t flags=owner.GetWalletFlags() | ::wallet::WALLET_FLAG_QUANTUMSHIELD;
+            if(!batch->TxnBegin()) return false;
+            if(!batch->Write(Key(chain,commitment),record,false) ||
+               !batch->Write(::wallet::DBKeys::FLAGS,flags) || !batch->TxnCommit()) {
+                if(batch->HasActiveTxn()) batch->TxnAbort();
+                return false;
+            }
+            if(!owner.LoadWalletFlags(flags)) return false;
+            result=created->public_pair;
+            return true;
+        });
+        return ok?result:std::nullopt;
+    } catch(...) { return std::nullopt; }
+}
+std::optional<wallet::PublicPair> RecoverCustodyRecord(
+    ChainstateManager& manager,::wallet::CWallet& owner,const tx::Digest& commitment) noexcept {
+    try {
+        LOCK2(cs_main,owner.cs_wallet);
+        if(!Eligible(owner) || !owner.IsWalletFlagSet(::wallet::WALLET_FLAG_QUANTUMSHIELD)) return std::nullopt;
+        const auto chain=Chain(manager);
+        std::optional<wallet::PublicPair> result;
+        const bool ok=owner.WithEncryptionKey([&](const ::wallet::CKeyingMaterial& master) {
+            if(master.size()!=32) return false;
+            auto batch=owner.GetDatabase().MakeBatch();
+            CustodyRecord record;
+            if(!batch->Read(Key(chain,commitment),record)) return false;
+            auto key=WrappingKey(master,chain,commitment);
+            ::wallet::CKeyingMaterial wrap;
+            if(!::wallet::DecryptSecret(key,record.wrapped_key,IV(commitment),wrap) || wrap.size()!=32) return false;
+            result=wallet::recover_public(chain,commitment,wrap,record.envelope);
+            return result.has_value();
+        });
+        return ok?result:std::nullopt;
     } catch(...) { return std::nullopt; }
 }
 }
