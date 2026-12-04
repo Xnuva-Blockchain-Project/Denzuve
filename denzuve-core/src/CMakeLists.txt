@@ -74,7 +74,7 @@ add_library(xnuva_core_consensus STATIC EXCLUDE_FROM_ALL
   arith_uint256.cpp
   consensus/merkle.cpp
   consensus/tx_check.cpp
-  tao/crypto/scrypt.cpp
+  crypto/pow/scrypt.cpp
   hash.cpp
   primitives/block.cpp
   primitives/transaction.cpp
@@ -118,7 +118,7 @@ if(TAO_ENABLE_RANDOMX)
   endif()
 
   add_library(xnuva_randomx_adapter STATIC
-    tao/crypto/randomx.cpp
+    crypto/pow/randomx.cpp
   )
   add_library(tao_randomx ALIAS xnuva_randomx_adapter)
   add_library(xnuva::randomx_adapter ALIAS xnuva_randomx_adapter)
@@ -133,7 +133,7 @@ if(TAO_ENABLE_RANDOMX)
 
   # TaoX offline wrong-seed consensus-boundary fixture.
   add_executable(xnuva_randomx_wrong_seed_test
-    tao/crypto/randomx_wrong_seed_test.cpp
+    crypto/pow/randomx_wrong_seed_test.cpp
   )
   set_target_properties(xnuva_randomx_wrong_seed_test PROPERTIES OUTPUT_NAME xnuva-randomx-wrong-seed-test)
   add_custom_target(tao-randomx-wrong-seed-test)
@@ -146,7 +146,7 @@ if(TAO_ENABLE_RANDOMX)
   )
 
   add_executable(xnuva_randomx_selftest
-    tao/crypto/randomx_selftest.cpp
+    crypto/pow/randomx_selftest.cpp
   )
   set_target_properties(xnuva_randomx_selftest PROPERTIES OUTPUT_NAME xnuva-randomx-selftest)
   add_custom_target(tao-randomx-selftest)
@@ -353,7 +353,7 @@ add_library(xnuva_core_node STATIC EXCLUDE_FROM_ALL
   txgraph.cpp
   txmempool.cpp
   txrequest.cpp
-  tao/subsidy.cpp
+  denzuve/subsidy.cpp
   validation.cpp
   validationinterface.cpp
   versionbits.cpp
@@ -575,8 +575,8 @@ endif()
 # Explicit target only; not installed or included in default builds.
 if(BUILD_DAEMON)
   add_executable(xnuva_headerssync_regression EXCLUDE_FROM_ALL
-    test/taox_headerssync_regression.cpp
-    test/taox_regression_translation.cpp
+    test/randomx_headerssync_regression.cpp
+    test/headerssync_regression_translation.cpp
   )
   set_target_properties(xnuva_headerssync_regression PROPERTIES OUTPUT_NAME xnuva-headerssync-regression)
   add_custom_target(taox-headerssync-regression)
