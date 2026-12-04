@@ -86,7 +86,9 @@ public:
         consensus.BIP65Height = std::numeric_limits<int>::max();
         consensus.BIP66Height = std::numeric_limits<int>::max();
         consensus.CSVHeight = std::numeric_limits<int>::max();
-        consensus.SegwitHeight = std::numeric_limits<int>::max();
+        // Owner-approved forward witness and Quantum Shield deployment.
+        consensus.SegwitHeight = 6000;
+        consensus.quantumshield_activation_height = 6000;
         consensus.MinBIP9WarningHeight = std::numeric_limits<int>::max();
 
         DisableAllVersionBits(consensus);
