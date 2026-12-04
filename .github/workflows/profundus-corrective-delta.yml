@@ -52,7 +52,7 @@ jobs:
           chosen=[]
           for target,files in required.items():
               for file in files:
-                  matches=[t for t in targets if f"CMakeFiles/{target}.dir/" in t and t.endswith("/"+file+".o")]
+                  matches=[t for t in targets if t.endswith(f"CMakeFiles/{target}.dir/{file}.o")]
                   if len(matches)!=1:
                       raise SystemExit(f"Unexpected object inventory: {target}/{file}: {matches}")
                   chosen.extend(matches)
