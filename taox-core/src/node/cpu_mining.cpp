@@ -145,6 +145,10 @@ public:
         BlockAssembler::Options options;
         options.coinbase_output_script=reward;
         options.include_dummy_extranonce=true;
+        options.has_mining_peer = [node = &context] {
+            return node->connman && node->connman->GetNetworkActive() &&
+                node->connman->GetNodeCount(ConnectionDirection::Both) > 0;
+        };
         ApplyArgsManOptions(*context.args,options);
         auto t=BlockAssembler{chain.ActiveChainstate(),context.mempool.get(),options}.CreateNewBlock();
         if (!t || stop.stop_requested() || chain.m_interrupt) return {};
