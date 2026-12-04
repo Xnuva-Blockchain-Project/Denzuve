@@ -953,11 +953,11 @@ static RPCHelpMan getquantumshieldaddress()
             auto pair = profundus::wallet_native::CreateCustodyRecord(manager, *wallet);
             if (!pair) throw JSONRPCError(RPC_WALLET_ERROR, "Protected receiving unavailable: activation, sync, encryption, unlock or key custody prerequisite failed");
             CTxDestination dest = WitnessUnknown(2, std::vector<unsigned char>(pair->commitment.begin(), pair->commitment.end()));
-            if (!wallet->SetAddressBook(dest, "", AddressPurpose::RECEIVE))
-                throw JSONRPCError(RPC_WALLET_ERROR, "Could not register protected address");
-            // Do not publish an independently generated key until a fresh backup succeeds.
+            // Do not publish or list an independently generated key until a fresh backup succeeds.
             if (!wallet->BackupWallet(request.params[0].get_str()))
                 throw JSONRPCError(RPC_WALLET_ERROR, "Fresh wallet backup failed; no protected receiving address returned");
+            if (!wallet->SetAddressBook(dest, "", AddressPurpose::RECEIVE))
+                throw JSONRPCError(RPC_WALLET_ERROR, "Could not register protected address");
             UniValue result(UniValue::VOBJ);
             result.pushKV("address", EncodeDestination(dest));
             result.pushKV("commitment", HexStr(pair->commitment));
