@@ -3545,8 +3545,11 @@ static RPCHelpMan getquantumshieldinfo()
 #else
             result.pushKV("candidate_native_paths_built",false);
 #endif
-            // Wallet bridge is linked into the test executable only.
+#ifdef DENZUVE_QUANTUMSHIELD_WALLET_CANDIDATE
+            result.pushKV("candidate_wallet_built",true);
+#else
             result.pushKV("candidate_wallet_built",false);
+#endif
 
 #ifdef DENZUVE_ENABLE_QUANTUMSHIELD
             result.pushKV("candidate_modules_built", true);
