@@ -24,7 +24,7 @@ jobs:
       - name: Configure and verify immutable dependencies
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          cmake -S denzuve-core -B /tmp/dzuv-common -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
+          cmake -S denzuve-core -B /tmp/dzuv-common -DCMAKE_BUILD_TYPE=Release -DXNUVA_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
           pins=denzuve-core/cmake/XnuvaModulePins.cmake
           for pair in 'dzuv_transition XNUVA_POW_TRANSITION_REVISION' 'dzuv_retarget XNUVA_RETARGET_REVISION' 'dzuv_target_work XNUVA_TARGET_WORK_REVISION' 'dzuv_amount XNUVA_AMOUNT_REVISION' 'dzuv_fee_ratio XNUVA_FEE_RATIO_REVISION' 'dzuv_ancestry XNUVA_ANCESTRY_REVISION' 'dzuv_tx_structure XNUVA_TX_STRUCTURE_REVISION' 'dzuv_merkle XNUVA_MERKLE_REVISION'; do
             set -- $pair

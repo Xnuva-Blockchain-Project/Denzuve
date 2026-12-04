@@ -32,7 +32,7 @@ jobs:
           cmake -P programme/qualification/denzuve-profundus/identity_contract.cmake
       - name: Configure unified native candidate
         run: |
-          cmake -S denzuve-core -B /tmp/dzuv-integrated -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DDENZUVE_NATIVE_CPU_MINING=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=ON -DXNUVA_SHARED_LOCALISATION=ON -DWITH_CCACHE=OFF
+          cmake -S denzuve-core -B /tmp/dzuv-integrated -DCMAKE_BUILD_TYPE=Release -DXNUVA_ENABLE_RANDOMX=ON -DDENZUVE_NATIVE_CPU_MINING=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=ON -DXNUVA_SHARED_LOCALISATION=ON -DWITH_CCACHE=OFF
           grep -Fx 'DENZUVE_NATIVE_CPU_MINING:BOOL=ON' /tmp/dzuv-integrated/CMakeCache.txt
           grep -Fx 'XNUVA_SHARED_LOCALISATION:BOOL=ON' /tmp/dzuv-integrated/CMakeCache.txt
       - name: Build unified daemon, GUI and regression targets once

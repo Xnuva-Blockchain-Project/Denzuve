@@ -24,7 +24,7 @@ jobs:
       - name: Configure isolated native adapter
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          cmake -S denzuve-core -B /tmp/dzuv-native -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DDENZUVE_NATIVE_CPU_MINING=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=OFF -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
+          cmake -S denzuve-core -B /tmp/dzuv-native -DCMAKE_BUILD_TYPE=Release -DXNUVA_ENABLE_RANDOMX=ON -DDENZUVE_NATIVE_CPU_MINING=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=OFF -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
           grep -Fx 'DENZUVE_NATIVE_CPU_MINING:BOOL=ON' /tmp/dzuv-native/CMakeCache.txt
           test "$(git -C /tmp/dzuv-native/_deps/denzuve_shared_mining-src rev-parse HEAD)" = "$(sed -n 's/^set(XNUVA_MINING_REVISION "\([0-9a-f]*\)")$/\1/p' denzuve-core/cmake/XnuvaModulePins.cmake)"
       - name: Compile candidate node and shared engine

@@ -30,9 +30,9 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git rev-parse HEAD
-          cmake -S denzuve-core -B /tmp/dzuv-build -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
-          grep -Fx 'TAO_ENABLE_RANDOMX:BOOL=ON' /tmp/dzuv-build/CMakeCache.txt
-          test "$(git -C /tmp/dzuv-build/_deps/taox_shared_randomx_foundation-src rev-parse HEAD)" = "$(sed -n 's/^set(XNUVA_RANDOMX_REVISION "\([0-9a-f]*\)")$/\1/p' denzuve-core/cmake/XnuvaModulePins.cmake)"
+          cmake -S denzuve-core -B /tmp/dzuv-build -DCMAKE_BUILD_TYPE=Release -DXNUVA_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
+          grep -Fx 'XNUVA_ENABLE_RANDOMX:BOOL=ON' /tmp/dzuv-build/CMakeCache.txt
+          test "$(git -C /tmp/dzuv-build/_deps/xnuva_shared_randomx_foundation-src rev-parse HEAD)" = "$(sed -n 's/^set(XNUVA_RANDOMX_REVISION "\([0-9a-f]*\)")$/\1/p' denzuve-core/cmake/XnuvaModulePins.cmake)"
       - name: Build and execute exact RandomX adapter targets
         run: |
           cmake --build /tmp/dzuv-build --parallel 2 --target xnuva_randomx_selftest xnuva_randomx_wrong_seed_test

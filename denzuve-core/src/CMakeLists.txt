@@ -99,20 +99,23 @@ target_link_libraries(xnuva_core_consensus
 # Denzuve hashing adapter: consumes the version-pinned shared
 # XNUVA RandomX foundation for consensus validation and mining.
 # Compiling RandomX support does not activate it on mainnet.
-option(TAO_ENABLE_RANDOMX
+if(DEFINED TAO_ENABLE_RANDOMX OR DEFINED FETCHCONTENT_SOURCE_DIR_TAOX_SHARED_RANDOMX_FOUNDATION)
+  message(FATAL_ERROR "Obsolete RandomX build options. Configure a fresh build with XNUVA_ENABLE_RANDOMX and FETCHCONTENT_SOURCE_DIR_XNUVA_SHARED_RANDOMX_FOUNDATION if needed.")
+endif()
+option(XNUVA_ENABLE_RANDOMX
   "Build the pinned RandomX engine for Denzuve consensus and mining"
   ON
 )
-if(TAO_ENABLE_RANDOMX)
+if(XNUVA_ENABLE_RANDOMX)
   include(FetchContent)
   include("${CMAKE_CURRENT_LIST_DIR}/../cmake/XnuvaModulePins.cmake")
   # Keep the centrally recorded revision until tests justify an update.
-  FetchContent_Declare(taox_shared_randomx_foundation
+  FetchContent_Declare(xnuva_shared_randomx_foundation
     GIT_REPOSITORY https://github.com/Xnuva-Blockchain-Project/Xnuva-RandomX-Engine.git
     GIT_TAG ${XNUVA_RANDOMX_REVISION}
     GIT_SHALLOW FALSE
   )
-  FetchContent_MakeAvailable(taox_shared_randomx_foundation)
+  FetchContent_MakeAvailable(xnuva_shared_randomx_foundation)
   if(NOT TARGET xnuva::randomx_foundation)
     message(FATAL_ERROR "Pinned shared RandomX foundation target unavailable")
   endif()
@@ -383,7 +386,7 @@ target_link_libraries(xnuva_core_node
 # Production native CPU mining, with canonical mainnet readiness checks.
 option(DENZUVE_NATIVE_CPU_MINING "Build native CPU mining with canonical mainnet readiness checks" ON)
 if(DENZUVE_NATIVE_CPU_MINING)
-  if(NOT TAO_ENABLE_RANDOMX)
+  if(NOT XNUVA_ENABLE_RANDOMX)
     message(FATAL_ERROR "Native mining candidate requires pinned RandomX")
   endif()
   include(FetchContent)
@@ -413,7 +416,7 @@ endif()
 
 # RandomX must be linked into the actual node, not just
 # the standalone cryptographic self-test.
-if(TAO_ENABLE_RANDOMX)
+if(XNUVA_ENABLE_RANDOMX)
   target_link_libraries(xnuva_core_node
     PRIVATE
       xnuva_randomx_adapter

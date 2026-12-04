@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[3]
 PINS = {
-    "taox_shared_randomx_foundation": "RANDOMX",
+    "xnuva_shared_randomx_foundation": "RANDOMX",
     "denzuve_shared_mining": "MINING",
     "denzuve_shared_resilience": "RESILIENCE",
     "denzuve_quantumshield_reference": "QUANTUMSHIELD_REFERENCE",
@@ -107,7 +107,7 @@ def main():
                          ("os",["uname","-a"])):
             require(name,cmd)
         require("identity",["cmake","-P",ROOT/"programme/qualification/denzuve-profundus/identity_contract.cmake"])
-        options=["-DCMAKE_BUILD_TYPE=Release","-DTAO_ENABLE_RANDOMX=ON",
+        options=["-DCMAKE_BUILD_TYPE=Release","-DXNUVA_ENABLE_RANDOMX=ON",
                  "-DDENZUVE_NATIVE_CPU_MINING=ON","-DDENZUVE_ENABLE_QUANTUMSHIELD=ON",
                  "-DENABLE_IPC=OFF","-DENABLE_WALLET=ON",
                  "-DBUILD_TESTS=ON","-DBUILD_GUI=ON","-DBUILD_GUI_TESTS=ON","-DXNUVA_SHARED_LOCALISATION=ON","-DWITH_CCACHE=OFF"]
@@ -121,7 +121,7 @@ def main():
                 continue
             key_type, value = line.split("=", 1)
             cache[key_type.split(":", 1)[0]] = value
-        required_on = ["TAO_ENABLE_RANDOMX","DENZUVE_NATIVE_CPU_MINING","DENZUVE_ENABLE_QUANTUMSHIELD","BUILD_GUI","BUILD_GUI_TESTS","BUILD_TESTS","ENABLE_WALLET","XNUVA_SHARED_LOCALISATION"]
+        required_on = ["XNUVA_ENABLE_RANDOMX","DENZUVE_NATIVE_CPU_MINING","DENZUVE_ENABLE_QUANTUMSHIELD","BUILD_GUI","BUILD_GUI_TESTS","BUILD_TESTS","ENABLE_WALLET","XNUVA_SHARED_LOCALISATION"]
         bad = {key: cache.get(key) for key in required_on if cache.get(key) != "ON"}
         for key in ("ENABLE_IPC", "PROFUNDUS_TEST_QUEUED_IMPORT_FAULT"):
             if key in cache and cache[key] not in ("OFF", "FALSE", "0"):
