@@ -25,8 +25,16 @@ target_link_libraries(profundus_validation PUBLIC profundus_pq_provider profundu
 target_sources(bitcoin_node PRIVATE node/profundus_adapter.cpp)
 target_compile_definitions(bitcoin_node PRIVATE DENZUVE_ENABLE_QUANTUMSHIELD=1)
 target_link_libraries(bitcoin_node PRIVATE profundus_validation)
-# Key generation/signing is available only to the isolated test below.
-if(BUILD_TESTS)
+# Build the existing candidate wallet library for the native wallet target or tests.
+if(ENABLE_WALLET OR BUILD_TESTS)
   denzuve_qs_library(profundus_wallet_keys profundus-wallet-keys wallet_keys.cpp)
   target_link_libraries(profundus_wallet_keys PUBLIC profundus_validation)
+endif()
+
+# Compile the candidate bridge into the native wallet as in Aurzola.
+# Its disposable regtest scope remains unchanged; no mainnet activation.
+if(ENABLE_WALLET)
+  target_sources(bitcoin_wallet PRIVATE wallet/profundus_records.cpp)
+  target_link_libraries(bitcoin_wallet PRIVATE profundus_wallet_keys)
+  target_compile_definitions(bitcoin_node PRIVATE DENZUVE_QUANTUMSHIELD_WALLET_CANDIDATE=1)
 endif()
