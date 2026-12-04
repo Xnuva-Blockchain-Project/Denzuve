@@ -1250,6 +1250,15 @@ bool MemPoolAccept::ConsensusScriptChecks(const ATMPArgs& args, Workspace& ws)
     // invalid blocks (using TestBlockValidity), however allowing such
     // transactions into the mempool can be exploited as a DoS attack.
     script_verify_flags currentBlockScriptVerifyFlags{GetBlockScriptFlags(*m_active_chainstate.m_chain.Tip(), m_active_chainstate.m_chainman)};
+    // Admission at the block immediately preceding a future forward-only
+    // SegWit deployment must already use the incoming block's witness rules.
+    const auto& manager = m_active_chainstate.m_chainman;
+    if (manager.GetParams().GetChainType() == ChainType::MAIN &&
+        manager.GetConsensus().SegwitHeight > 0 &&
+        DeploymentEnabled(manager.GetConsensus(), Consensus::DEPLOYMENT_SEGWIT) &&
+        DeploymentActiveAfter(m_active_chainstate.m_chain.Tip(), manager, Consensus::DEPLOYMENT_SEGWIT)) {
+        currentBlockScriptVerifyFlags |= SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_NULLDUMMY;
+    }
     if (!CheckInputsFromMempoolAndCache(tx, state, m_view, m_pool, currentBlockScriptVerifyFlags,
                                         ws.m_precomputed_txdata, m_active_chainstate.CoinsTip(), GetValidationCache())) {
         LogError("BUG! PLEASE REPORT THIS! CheckInputScripts failed against latest-block but not STANDARD flags %s, %s", hash.ToString(), state.ToString());
@@ -2314,8 +2323,17 @@ script_verify_flags GetBlockScriptFlags(const CBlockIndex& block_index, const Ch
 {
     // TAO Revival mainnet genesis (2017) is later than the historical BIP16
     // switch time (2012), so P2SH applies to every valid TAO mainnet block.
-    // Revival did not activate DERSIG/BIP66, CLTV/BIP65, CSV, SegWit or Taproot.
-    (void)block_index;
+    // Revival did not historically activate DERSIG/BIP66, CLTV/BIP65,
+    // CSV, SegWit or Taproot. A future positive SegWit deployment height
+    // enables only the witness rules from that height, never on history.
+    // The currently disabled mainnet SegwitHeight remains unchanged.
+    const auto& consensus = chainman.GetConsensus();
+    if (chainman.GetParams().GetChainType() == ChainType::MAIN &&
+        consensus.SegwitHeight > 0 &&
+        DeploymentEnabled(consensus, Consensus::DEPLOYMENT_SEGWIT) &&
+        DeploymentActiveAt(block_index, chainman, Consensus::DEPLOYMENT_SEGWIT)) {
+        return SCRIPT_VERIFY_P2SH | SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_NULLDUMMY;
+    }
 #ifdef DENZUVE_ENABLE_QUANTUMSHIELD
     // Witness script verification is enabled only for the explicit,
     // constructor-validated disposable protected regtest fixture.
