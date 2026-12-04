@@ -42,8 +42,7 @@ static void CheckInactiveProduction(const UniValue& status)
     BOOST_CHECK_EQUAL(status["status"].get_str(),"not_integrated");
     BOOST_CHECK_EQUAL(status["activation_status"].get_str(),"not_configured");
     BOOST_CHECK(status["candidate_native_paths_built"].get_bool());
-    // Wallet bridge is intentionally test-only, not linked into the daemon.
-    BOOST_CHECK(!status["candidate_wallet_built"].get_bool());
+    BOOST_CHECK(status["candidate_wallet_built"].get_bool());
     BOOST_CHECK(!status["consensus_integrated"].get_bool());
     BOOST_CHECK(!status["protected_receiving_enabled"].get_bool());
     BOOST_CHECK(!status["protected_spending_enabled"].get_bool());
