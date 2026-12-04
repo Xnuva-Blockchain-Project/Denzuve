@@ -369,16 +369,16 @@ std::optional<MigrationPreview> MigrationAtTip(ChainstateManager& manager,::wall
         tip->nHeight+1,coin->out.nValue,protected_value,change,fee};
 }
 }
-std::optional<OwnershipSnapshot> InspectProtected(ChainstateManager& manager,::wallet::CWallet& owner,
-    ::wallet::WalletDatabase& sidecar,const tx::Digest& commitment,const std::vector<COutPoint>& points) noexcept {
+static std::optional<OwnershipSnapshot> InspectOutputs(ChainstateManager& manager,::wallet::CWallet& owner,
+    const tx::Digest& commitment,const std::vector<COutPoint>& points,bool verified) noexcept {
     try {
-        LOCK2(cs_main,owner.cs_wallet);
-        if(!FixtureScope(manager,owner,sidecar) || points.size()>tx::MAX_RECORDS) return std::nullopt;
+        AssertLockHeld(cs_main);
+        AssertLockHeld(owner.cs_wallet);
+        if(points.size()>tx::MAX_RECORDS) return std::nullopt;
         auto& cs=manager.ActiveChainstate();
         auto* tip=cs.m_chain.Tip();
         auto* pool=cs.GetMempool();
         if(!tip || !pool) return std::nullopt;
-        const bool verified=VerifyOwnership(owner,sidecar,Chain(manager),commitment);
         OwnershipSnapshot snapshot{tip->GetBlockHash()};
         std::set<COutPoint> seen;
         LOCK(pool->cs);
@@ -405,6 +405,15 @@ std::optional<OwnershipSnapshot> InspectProtected(ChainstateManager& manager,::w
             } else ++snapshot.absent_or_unrelated;
         }
         return snapshot;
+    } catch(...) { return std::nullopt; }
+}
+std::optional<OwnershipSnapshot> InspectProtected(ChainstateManager& manager,::wallet::CWallet& owner,
+    ::wallet::WalletDatabase& sidecar,const tx::Digest& commitment,const std::vector<COutPoint>& points) noexcept {
+    try {
+        LOCK2(cs_main,owner.cs_wallet);
+        if(!FixtureScope(manager,owner,sidecar)) return std::nullopt;
+        return InspectOutputs(manager,owner,commitment,points,
+            VerifyOwnership(owner,sidecar,Chain(manager),commitment));
     } catch(...) { return std::nullopt; }
 }
 std::optional<MigrationPreview> PreviewMigration(ChainstateManager& manager,::wallet::CWallet& owner,
@@ -504,7 +513,7 @@ std::optional<wallet::PublicPair> CreateCustodyRecord(
     try {
         LOCK2(cs_main,owner.cs_wallet);
         auto* tip=manager.ActiveChainstate().m_chain.Tip();
-        if(!tip || !manager.GetConsensus().QuantumShieldActiveAt(tip->nHeight) ||
+        if(!tip || manager.IsInitialBlockDownload() || !manager.GetConsensus().QuantumShieldActiveAt(tip->nHeight) ||
            !Eligible(owner) || owner.GetLastBlockHash()!=tip->GetBlockHash()) return std::nullopt;
         const auto chain=Chain(manager);
         std::optional<wallet::PublicPair> result;
@@ -602,6 +611,16 @@ std::optional<CMutableTransaction> SignProtectedSpend(
             return result.has_value();
         });
         return ok?result:std::nullopt;
+    } catch(...) { return std::nullopt; }
+}
+std::optional<wallet_lab::OwnershipSnapshot> InspectCustodyOutputs(
+    ChainstateManager& manager,::wallet::CWallet& owner,const tx::Digest& commitment,
+    const std::vector<COutPoint>& points) noexcept {
+    try {
+        LOCK2(cs_main,owner.cs_wallet);
+        if(!ActiveWallet(manager,owner) || !RecoverCustodyRecord(manager,owner,commitment))
+            return std::nullopt;
+        return wallet_lab::InspectOutputs(manager,owner,commitment,points,true);
     } catch(...) { return std::nullopt; }
 }
 }
