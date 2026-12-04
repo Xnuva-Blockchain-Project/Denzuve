@@ -245,7 +245,7 @@ BOOST_AUTO_TEST_CASE(taox_randomx_activation_boundary)
     BOOST_CHECK_EQUAL(*RandomXSeedHeight(10096, params), 10095);
 }
 
-BOOST_AUTO_TEST_CASE(taox_randomx_difficulty_continuity)
+BOOST_AUTO_TEST_CASE(taox_randomx_initial_difficulty)
 {
     auto params = CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus();
 
@@ -267,23 +267,39 @@ BOOST_AUTO_TEST_CASE(taox_randomx_difficulty_continuity)
 
     CBlockHeader candidate;
 
-    // Height 6000: first RandomX block and retarget boundary.
+    const uint32_t initial = 0x1e0fffffU;
+    BOOST_REQUIRE_EQUAL(params.randomx_initial_nbits, initial);
+    BOOST_CHECK_EQUAL(initial, UintToArith256(params.powLimit).GetCompact());
+
+    // Height 5999: historical Scrypt difficulty is untouched.
+    candidate.nTime = blocks[1].nTime + 300;
+    BOOST_CHECK_EQUAL(GetNextWorkRequired(&blocks[1], &candidate, params), 0x1e01103eU);
+    BOOST_CHECK(PermittedDifficultyTransition(params, 5999, 0x1e01103eU, 0x1e01103eU));
+    BOOST_CHECK(!PermittedDifficultyTransition(params, 5999, 0x1e01103eU, initial));
+
+    // Height 6000: exactly one reset, even if the historical target differs.
     candidate.nTime = blocks[2].nTime + 300;
-    BOOST_CHECK_EQUAL(
-        GetNextWorkRequired(&blocks[2], &candidate, params),
-        0x1e01103eU);
+    BOOST_CHECK_EQUAL(GetNextWorkRequired(&blocks[2], &candidate, params), initial);
+    BOOST_CHECK(PermittedDifficultyTransition(params, 6000, 0x1e01103eU, initial));
+    BOOST_CHECK(!PermittedDifficultyTransition(params, 6000, 0x1e01103eU, 0x1e01103eU));
+    BOOST_CHECK(!PermittedDifficultyTransition(params, 6000, 0x1e01103eU, 0x1e100000U));
 
-    // Height 6001: RandomX continues, without retarget.
+    // Height 6001: normal non-retarget block.
+    blocks[3].nBits = initial;
     candidate.nTime = blocks[3].nTime + 300;
-    BOOST_CHECK_EQUAL(
-        GetNextWorkRequired(&blocks[3], &candidate, params),
-        0x1e01103eU);
+    BOOST_CHECK_EQUAL(GetNextWorkRequired(&blocks[3], &candidate, params), initial);
+    BOOST_CHECK(!PermittedDifficultyTransition(params, 6001, initial, 0x1e01103eU));
 
-    // Height 6002: next two-block retarget boundary.
+    // Height 6002: normal two-block retarget, not another reset.
+    blocks[4].nBits = initial;
+    blocks[3].nTime = blocks[2].nTime + 150;
+    blocks[4].nTime = blocks[3].nTime + 150;
     candidate.nTime = blocks[4].nTime + 300;
-    BOOST_CHECK_EQUAL(
-        GetNextWorkRequired(&blocks[4], &candidate, params),
-        0x1e01103eU);
+    arith_uint256 expected;
+    expected.SetCompact(initial);
+    expected /= 2;
+    BOOST_CHECK_EQUAL(GetNextWorkRequired(&blocks[4], &candidate, params), expected.GetCompact());
+    BOOST_CHECK(PermittedDifficultyTransition(params, 6002, initial, expected.GetCompact()));
 }
 
 BOOST_AUTO_TEST_SUITE_END()
