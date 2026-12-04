@@ -343,9 +343,8 @@ target_link_libraries(bitcoin_node
     $<TARGET_NAME_IF_EXISTS:libevent::pthreads>
     $<TARGET_NAME_IF_EXISTS:USDT::headers>
 )
-# Optional Denzuve-only regtest native mining candidate.
-# No GUI/RPC entrypoint or mainnet mining permission is added here.
-option(DENZUVE_NATIVE_CPU_MINING "Build native CPU mining with canonical mainnet readiness checks" OFF)
+# Production native CPU mining, with canonical mainnet readiness checks.
+option(DENZUVE_NATIVE_CPU_MINING "Build native CPU mining with canonical mainnet readiness checks" ON)
 if(DENZUVE_NATIVE_CPU_MINING)
   if(NOT TAO_ENABLE_RANDOMX)
     message(FATAL_ERROR "Native mining candidate requires pinned RandomX")
@@ -486,8 +485,8 @@ if(BUILD_UTIL)
 endif()
 
 
-# Optional native Quantum Shield laboratory adapter; no production activation.
-option(DENZUVE_ENABLE_QUANTUMSHIELD "Build native Quantum Shield modules and wallet bridge (mainnet activation not configured)" OFF)
+# Required for the scheduled production consensus deployment.
+option(DENZUVE_ENABLE_QUANTUMSHIELD "Build native Quantum Shield consensus and wallet support" ON)
 if(DENZUVE_ENABLE_QUANTUMSHIELD)
   include("${PROJECT_SOURCE_DIR}/cmake/DenzuveQuantumShield.cmake")
 endif()
