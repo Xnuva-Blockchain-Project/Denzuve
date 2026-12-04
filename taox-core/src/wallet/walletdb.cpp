@@ -22,6 +22,9 @@
 #include <wallet/migrate.h>
 #include <wallet/sqlite.h>
 #include <wallet/wallet.h>
+#ifdef PROFUNDUS_NATIVE_WALLET_CUSTODY
+#include <wallet/profundus_records.h>
+#endif
 
 #include <atomic>
 #include <optional>
@@ -1116,6 +1119,15 @@ DBErrors WalletBatch::LoadWallet(CWallet* pwallet)
         // Load wallet flags, so they are known when processing other records.
         // The FLAGS key is absent during wallet creation.
         if ((result = LoadWalletFlags(pwallet, *m_batch)) != DBErrors::LOAD_OK) return result;
+        const bool protected_wallet = pwallet->IsWalletFlagSet(WALLET_FLAG_QUANTUMSHIELD);
+#ifdef PROFUNDUS_NATIVE_WALLET_CUSTODY
+        if (!profundus::wallet_native::CheckCustodyRecords(*m_batch, protected_wallet)) {
+            pwallet->WalletLogPrintf("Invalid or missing native Quantum Shield key records\n");
+            return DBErrors::CORRUPT;
+        }
+#else
+        if (protected_wallet) return DBErrors::TOO_NEW;
+#endif
 
 #ifndef ENABLE_EXTERNAL_SIGNER
         if (pwallet->IsWalletFlagSet(WALLET_FLAG_EXTERNAL_SIGNER)) {
