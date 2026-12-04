@@ -8,6 +8,7 @@
 #include <node/profundus_adapter.h>
 #endif
 #include <chain_identity_security.h>
+#include <arith_uint256.h>
 
 #include <chain.h>
 #include <chainparams.h>
@@ -126,13 +127,6 @@ void BlockAssembler::resetBlock()
 
 std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
 {
-    // TAO migration: fail closed until chain identity is qualified.
-    if (chainparams.GetChainType() != ChainType::REGTEST &&
-        !tao::security::ProductionBlockCreationMayBeEnabled()) {
-        throw std::runtime_error(
-            "TAO: block production disabled pending chain verification");
-    }
-
     const auto time_start{SteadyClock::now()};
 
     resetBlock();
@@ -146,6 +140,35 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
 
     LOCK(::cs_main);
     CBlockIndex* pindexPrev = m_chainstate.m_chain.Tip();
+    if (chainparams.GetChainType() != ChainType::REGTEST) {
+        const auto& policy = tao::security::MAINNET_CHAIN_IDENTITY_POLICY;
+        auto& chainman = m_chainstate.m_chainman;
+        const auto genesis_hash = uint256::FromHex(policy.genesis_hash);
+        const auto block1_hash = uint256::FromHex(policy.block1_hash);
+        const auto anchor_hash = uint256::FromHex(policy.buried_anchor_hash);
+        const auto work = uint256::FromHex(policy.minimum_chainwork);
+        const auto* genesis = pindexPrev ? pindexPrev->GetAncestor(0) : nullptr;
+        const auto* block1 = pindexPrev ? pindexPrev->GetAncestor(1) : nullptr;
+        const auto* anchor = pindexPrev && policy.buried_anchor_height >= 1 ?
+            pindexPrev->GetAncestor(policy.buried_anchor_height) : nullptr;
+        if (chainparams.GetChainType() != ChainType::MAIN ||
+            !tao::security::ProductionBlockCreationMayBeEnabled() ||
+            !m_options.has_mining_peer || !m_options.has_mining_peer() ||
+            chainman.m_blockman.LoadingBlocks() || chainman.IsInitialBlockDownload() ||
+            !pindexPrev || pindexPrev != chainman.m_best_header ||
+            !pindexPrev->IsValid(BLOCK_VALID_SCRIPTS) ||
+            !genesis_hash || !block1_hash || !anchor_hash || !work ||
+            genesis_hash->IsNull() || block1_hash->IsNull() ||
+            anchor_hash->IsNull() || work->IsNull() ||
+            chainparams.GetConsensus().hashGenesisBlock != *genesis_hash ||
+            !genesis || !genesis->phashBlock || genesis->GetBlockHash() != *genesis_hash ||
+            !block1 || !block1->phashBlock || block1->GetBlockHash() != *block1_hash ||
+            !anchor || !anchor->phashBlock || anchor->GetBlockHash() != *anchor_hash ||
+            anchor->nChainWork < UintToArith256(*work) ||
+            pindexPrev->nChainWork < UintToArith256(*work)) {
+            throw std::runtime_error("Denzuve: block production disabled pending canonical chain verification");
+        }
+    }
     assert(pindexPrev != nullptr);
     nHeight = pindexPrev->nHeight + 1;
 
