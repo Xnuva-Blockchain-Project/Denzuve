@@ -26,8 +26,11 @@ def capture(binary, arg):
     return result.stdout
 
 def digest(path):
+    h = hashlib.sha256()
     with path.open("rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 def generate(manifest, bindir, output, roles):
     identity = json.loads(manifest.read_text(encoding="utf-8"))

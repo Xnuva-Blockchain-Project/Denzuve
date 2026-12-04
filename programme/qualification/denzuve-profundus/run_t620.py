@@ -33,7 +33,7 @@ REQUIRED = {"pow_tests", "amount_tests", "arith_uint256_tests", "feefrac_tests",
             "chain_tests", "skiplist_tests", "merkle_tests", "transaction_tests",
             "native_cpu_mining_tests", "native_mainnet_mining_gate_tests", "test_bitcoin-qt",
             "profundus_adapter_tests", "profundus_wallet_recovery_tests",
-            "profundus_native_wallet_tests"}
+            "profundus_native_wallet_tests", "headers_sync_chainwork_tests", "miner_tests"}
 
 def capture(args, cwd=ROOT):
     return subprocess.check_output(args, cwd=cwd, text=True).strip()
@@ -84,6 +84,7 @@ def main():
               "network_tests":"NOT_RUN","production_gates_passed":[],"steps":{}}
     def run(name, args):
         print("=== "+name+" ===", flush=True)
+        print("Log:", out/(name+".log"), flush=True)
         start=time.monotonic()
         with (out/(name+".log")).open("x") as log:
             code=subprocess.run([str(x) for x in args],cwd=ROOT,env=env,
@@ -110,11 +111,15 @@ def main():
         options=["-DCMAKE_BUILD_TYPE=Release","-DXNUVA_ENABLE_RANDOMX=ON",
                  "-DDENZUVE_NATIVE_CPU_MINING=ON","-DDENZUVE_ENABLE_QUANTUMSHIELD=ON",
                  "-DENABLE_IPC=OFF","-DENABLE_WALLET=ON",
-                 "-DBUILD_TESTS=ON","-DBUILD_GUI=ON","-DBUILD_GUI_TESTS=ON","-DXNUVA_SHARED_LOCALISATION=ON","-DWITH_CCACHE=OFF"]
+                 "-DBUILD_TESTS=ON","-DBUILD_GUI=ON","-DBUILD_GUI_TESTS=ON","-DXNUVA_SHARED_LOCALISATION=ON",
+                 "-DBUILD_BITCOIN_BIN=ON","-DBUILD_DAEMON=ON","-DBUILD_CLI=ON","-DBUILD_TX=ON",
+                 "-DBUILD_UTIL=ON","-DBUILD_WALLET_TOOL=ON","-DXNUVA_LEGACY_ARCHIVE_NAMES=OFF",
+                 "-DINSTALL_MAN=OFF","-DWITH_CCACHE=OFF"]
         if a.openssl_root:
             options.append("-DOPENSSL_ROOT_DIR="+str(a.openssl_root.resolve(strict=True)))
         report["configure_options"]=options
         require("configure",["cmake","-S",ROOT/"denzuve-core","-B",build,*options])
+        require("production-preflight",[sys.executable,"-B",ROOT/"programme/qualification/denzuve-profundus/production_preflight.py",build])
         cache = {}
         for line in (build / "CMakeCache.txt").read_text().splitlines():
             if line.startswith(("//", "#")) or "=" not in line:
@@ -145,7 +150,7 @@ def main():
         require("core-build",["cmake","--build",build,"--parallel",str(a.jobs)])
         clean_localisation()
         report["operator_identity"]={"binaries":[]}
-        for name in ("denzuved","denzuve-cli","denzuve-qt","denzuve-wallet"):
+        for name in ("denzuve","denzuved","denzuve-cli","denzuve-qt","denzuve-wallet","denzuve-tx","denzuve-util"):
             binary=build/"bin"/name
             if not binary.is_file() or not os.access(binary,os.X_OK):
                 raise RuntimeError("missing operator binary: "+name)
@@ -153,13 +158,29 @@ def main():
         require("daemon-version",[build/"bin/denzuved","--version"])
         if "0.9.0-profundus-dev" not in (out/"daemon-version.log").read_text():
             raise RuntimeError("unexpected release identity")
+        packaging=out/"packaging"
+        packaging.mkdir()
+        packaging_ok=True
+        for name,cmd in (
+            ("config-reference",[sys.executable,"-B",ROOT/"denzuve-core/contrib/devtools/generate-config-reference.py","--daemon",build/"bin/denzuved","--output",packaging/"denzuve.conf.example"]),
+            ("manual-reference",[sys.executable,"-B",ROOT/"denzuve-core/contrib/devtools/generate-manuals.py","--manifest",ROOT/"denzuve-core/localisation/identity/denzuve.json","--bin-dir",build/"bin","--output-dir",packaging/"manuals"]),
+            ("desktop-install",["cmake","--install",build,"--prefix",packaging/"install","--component","bitcoin-qt"]),
+        ):
+            packaging_ok=(run(name,cmd)==0) and packaging_ok
+        desktop=packaging/"install/share/applications/denzuve.desktop"
+        icon=packaging/"install/share/pixmaps/denzuve.png"
+        packaging_ok=(packaging_ok and len(list((packaging/"manuals").glob("*.1")))==7
+                      and os.access(packaging/"install/bin/denzuve-qt",os.X_OK)
+                      and desktop.is_file() and icon.is_file()
+                      and "Exec=denzuve-qt" in desktop.read_text().splitlines())
+        report["packaging_pass"]=packaging_ok
         inventory=json.loads(capture(["ctest","--test-dir",str(build),"--show-only=json-v1"]))
         (out/"ctest-inventory.json").write_text(json.dumps(inventory,indent=2)+"\n")
         names=[t["name"] for t in inventory["tests"]]
         if not REQUIRED.issubset(names) or len(names)!=len(set(names)):
             raise RuntimeError("missing or duplicate mandatory native tests")
         native_code=run("native-tests",["ctest","--test-dir",build,"--parallel",str(a.test_jobs),
-                        "--output-on-failure","--no-tests=error","--output-junit",out/"native-results.xml"])
+                        "--verbose","--output-on-failure","--no-tests=error","--output-junit",out/"native-results.xml"])
         cases=ET.parse(out/"native-results.xml").getroot().iter("testcase")
         results={case.attrib["name"]:("SKIP" if case.find("skipped") is not None else
                  "FAIL" if case.find("failure") is not None or case.find("error") is not None else "PASS")
@@ -183,7 +204,7 @@ def main():
         if capture(["git","status","--porcelain","--untracked-files=all"]):
             raise RuntimeError("source checkout changed during campaign")
         if (native_code or set(results)!=set(names) or any(v!="PASS" for v in results.values())
-                or not diagnostics_ok or functional_code or not functional_ok):
+                or not diagnostics_ok or functional_code or not functional_ok or not packaging_ok):
             raise RuntimeError("one or more tests failed, skipped or lacked evidence; review before release")
         report["status"]="OFFLINE_NATIVE_FUNCTIONAL_PASSED"
     except Exception as exc:
