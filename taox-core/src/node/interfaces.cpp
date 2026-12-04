@@ -990,6 +990,10 @@ public:
         }
 
         BlockAssembler::Options assemble_options{options};
+        assemble_options.has_mining_peer = [node = &m_node] {
+            return node->connman && node->connman->GetNetworkActive() &&
+                node->connman->GetNodeCount(ConnectionDirection::Both) > 0;
+        };
         ApplyArgsManOptions(*Assert(m_node.args), assemble_options);
         return std::make_unique<BlockTemplateImpl>(assemble_options, BlockAssembler{chainman().ActiveChainstate(), context()->mempool.get(), assemble_options}.CreateNewBlock(), m_node);
     }
