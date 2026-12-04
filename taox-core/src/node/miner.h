@@ -8,6 +8,7 @@
 
 #include <interfaces/types.h>
 #include <node/types.h>
+#include <functional>
 #include <policy/policy.h>
 #include <primitives/block.h>
 #include <txmempool.h>
@@ -80,6 +81,8 @@ private:
 
 public:
     struct Options : BlockCreateOptions {
+        // Local live-network readiness; callers without peer evidence fail closed.
+        std::function<bool()> has_mining_peer;
         // Configuration parameters for the block size
         size_t nBlockMaxWeight{DEFAULT_BLOCK_MAX_WEIGHT};
         CFeeRate blockMinFeeRate{DEFAULT_BLOCK_MIN_TX_FEE};
