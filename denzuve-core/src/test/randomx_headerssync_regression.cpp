@@ -7,7 +7,7 @@
 #include <kernel/chainparams.h>
 #include <pow.h>
 #include <validation.h>
-#include <tao/consensus/pow_seed_tracker.h>
+#include <consensus/pow/pow_seed_tracker.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -629,8 +629,8 @@ void RunCommitmentMismatchRegression()
 
 void RunSeedBoundaryRegression()
 {
-    using taox::consensus::RandomXSeedTracker;
-    using taox::consensus::PoWAlgorithm;
+    using xnuva::consensus_pow::RandomXSeedTracker;
+    using xnuva::consensus_pow::PoWAlgorithm;
 
     std::cout << "\n=== RANDOMX SEED BOUNDARIES ===\n";
 

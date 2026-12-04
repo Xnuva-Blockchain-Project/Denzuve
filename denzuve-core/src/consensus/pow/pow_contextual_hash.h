@@ -1,9 +1,9 @@
 // TaoX production contextual Proof-of-Work hashing.
-#ifndef TAOX_CONSENSUS_POW_CONTEXTUAL_HASH_H
-#define TAOX_CONSENSUS_POW_CONTEXTUAL_HASH_H
+#ifndef XNUVA_CONSENSUS_POW_CONTEXTUAL_HASH_H
+#define XNUVA_CONSENSUS_POW_CONTEXTUAL_HASH_H
 
-#include <tao/consensus/pow_algorithm.h>
-#include <tao/consensus/pow_hash_dispatch.h>
+#include <consensus/pow/pow_algorithm.h>
+#include <consensus/pow/pow_hash_dispatch.h>
 
 #include <chain.h>
 #include <consensus/params.h>
@@ -13,7 +13,7 @@
 #include <limits>
 #include <optional>
 
-namespace taox::consensus {
+namespace xnuva::consensus_pow {
 
 inline std::optional<uint256> CalculateContextualPoWHash(
     const CBlockHeader& header,
@@ -61,6 +61,6 @@ inline std::optional<uint256> CalculateContextualPoWHash(
         header, algorithm, ancestor->GetBlockHash());
 }
 
-} // namespace taox::consensus
+} // namespace xnuva::consensus_pow
 
 #endif

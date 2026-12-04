@@ -7,18 +7,18 @@
 // This interface only calculates a hash.
 // It does not verify difficulty or accept blocks.
 
-#ifndef TAOX_CONSENSUS_POW_HASH_DISPATCH_H
-#define TAOX_CONSENSUS_POW_HASH_DISPATCH_H
+#ifndef XNUVA_CONSENSUS_POW_HASH_DISPATCH_H
+#define XNUVA_CONSENSUS_POW_HASH_DISPATCH_H
 
-#include <tao/consensus/pow_algorithm.h>
-#include <tao/crypto/randomx.h>
+#include <consensus/pow/pow_algorithm.h>
+#include <crypto/pow/randomx.h>
 
 #include <primitives/block.h>
 #include <uint256.h>
 
 #include <optional>
 
-namespace taox::consensus {
+namespace xnuva::consensus_pow {
 
 inline std::optional<uint256> CalculatePoWHash(
     const CBlockHeader& header,
@@ -42,13 +42,13 @@ inline std::optional<uint256> CalculatePoWHash(
 
         // Reuse pinned modular RandomX V2 adapter.
         // Exceptions propagate; never fall back.
-        return tao::experimental::RandomXHeaderHashV2(
+        return xnuva::pow::RandomXHeaderHashV2(
             header, *seed_block_id);
     }
 
     return std::nullopt;
 }
 
-} // namespace taox::consensus
+} // namespace xnuva::consensus_pow
 
-#endif // TAOX_CONSENSUS_POW_HASH_DISPATCH_H
+#endif // XNUVA_CONSENSUS_POW_HASH_DISPATCH_H

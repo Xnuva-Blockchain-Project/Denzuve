@@ -1,8 +1,8 @@
 #ifndef TOAX_TEST_POW_BRIDGE_H
 #define TOAX_TEST_POW_BRIDGE_H
 
-#include <tao/consensus/pow_hash_dispatch.h>
-#include <tao/consensus/pow_seed_resolver_experimental.h>
+#include <consensus/pow/pow_hash_dispatch.h>
+#include <test/pow/pow_seed_resolver_experimental.h>
 
 #include <chain.h>
 #include <primitives/block.h>
@@ -11,7 +11,7 @@
 #include <limits>
 #include <optional>
 
-namespace toax::test_only {
+namespace xnuva::pow_test {
 
 // EXPERIMENTAL REFERENCE ONLY.
 //
@@ -50,9 +50,9 @@ inline std::optional<uint256> ResolveAndHash(
         return std::nullopt;
 
     if (*algorithm == Algorithm::Scrypt) {
-        return taox::consensus::CalculatePoWHash(
+        return xnuva::consensus_pow::CalculatePoWHash(
             candidate,
-            taox::consensus::PoWAlgorithm::Scrypt,
+            xnuva::consensus_pow::PoWAlgorithm::Scrypt,
             std::nullopt);
     }
 
@@ -63,15 +63,15 @@ inline std::optional<uint256> ResolveAndHash(
         if (!seed)
             return std::nullopt;
 
-        return taox::consensus::CalculatePoWHash(
+        return xnuva::consensus_pow::CalculatePoWHash(
             candidate,
-            taox::consensus::PoWAlgorithm::RandomX,
+            xnuva::consensus_pow::PoWAlgorithm::RandomX,
             seed);
     }
 
     return std::nullopt;
 }
 
-} // namespace toax::test_only
+} // namespace xnuva::pow_test
 
 #endif

@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace toax::test_only {
+namespace xnuva::pow_test {
 
 enum class Algorithm {
     Scrypt,
@@ -68,6 +68,9 @@ constexpr std::optional<std::int64_t> SeedHeight(
     return seed;
 }
 
-} // namespace toax::test_only
+} // namespace xnuva::pow_test
+
+// Transitional source compatibility until all consumers are audited.
+namespace toax { namespace test_only = ::xnuva::pow_test; }
 
 #endif

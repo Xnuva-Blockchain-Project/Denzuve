@@ -1,18 +1,18 @@
 // TaoX experimental contextual PoW batch verification.
 // Development only — not release-qualified.
 
-#ifndef TAOX_CONSENSUS_POW_BATCH_VALIDATION_H
-#define TAOX_CONSENSUS_POW_BATCH_VALIDATION_H
+#ifndef XNUVA_CONSENSUS_POW_BATCH_VALIDATION_H
+#define XNUVA_CONSENSUS_POW_BATCH_VALIDATION_H
 
-#include <tao/consensus/pow_seed_tracker.h>
-#include <tao/consensus/pow_hash_dispatch.h>
+#include <consensus/pow/pow_seed_tracker.h>
+#include <consensus/pow/pow_hash_dispatch.h>
 
 #include <pow.h>
 
 #include <exception>
 #include <span>
 
-namespace taox::consensus {
+namespace xnuva::consensus_pow {
 
 // All-or-nothing contextual proof-of-work verification.
 //
@@ -54,6 +54,6 @@ inline bool ValidateContextualPoWBatch(
     }
 }
 
-} // namespace taox::consensus
+} // namespace xnuva::consensus_pow
 
 #endif

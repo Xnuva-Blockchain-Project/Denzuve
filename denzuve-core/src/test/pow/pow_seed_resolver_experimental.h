@@ -1,7 +1,7 @@
 #ifndef TOAX_EXPERIMENTAL_SEED_RESOLVER_H
 #define TOAX_EXPERIMENTAL_SEED_RESOLVER_H
 
-#include <tao/consensus/pow_transition_policy_experimental.h>
+#include <test/pow/pow_transition_policy_experimental.h>
 
 #include <chain.h>
 #include <primitives/block.h>
@@ -11,7 +11,7 @@
 #include <limits>
 #include <optional>
 
-namespace toax::test_only {
+namespace xnuva::pow_test {
 
 // Returns a seed from the candidate's own parent
 // ancestry, never from the active-chain tip.
@@ -68,6 +68,6 @@ inline std::optional<uint256> ResolveSeed(
     return ancestor->GetBlockHash();
 }
 
-} // namespace toax::test_only
+} // namespace xnuva::pow_test
 
 #endif

@@ -1,10 +1,10 @@
 // TaoX experimental bounded RandomX seed tracking.
 // Local development only. Not release-qualified.
 
-#ifndef TAOX_CONSENSUS_POW_SEED_TRACKER_H
-#define TAOX_CONSENSUS_POW_SEED_TRACKER_H
+#ifndef XNUVA_CONSENSUS_POW_SEED_TRACKER_H
+#define XNUVA_CONSENSUS_POW_SEED_TRACKER_H
 
-#include <tao/consensus/pow_algorithm.h>
+#include <consensus/pow/pow_algorithm.h>
 
 #include <consensus/params.h>
 #include <uint256.h>
@@ -15,7 +15,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace taox::consensus {
+namespace xnuva::consensus_pow {
 
 class RandomXSeedTracker {
 public:
@@ -225,6 +225,6 @@ private:
     std::optional<uint256> m_seed_hash;
 };
 
-} // namespace taox::consensus
+} // namespace xnuva::consensus_pow
 
 #endif
