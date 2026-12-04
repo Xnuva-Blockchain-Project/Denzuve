@@ -255,7 +255,7 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
     pblock->nBits          = GetNextWorkRequired(pindexPrev, pblock, chainparams.GetConsensus());
     pblock->nNonce         = 0;
 
-    if (m_options.test_block_validity || m_chainstate.m_chainman.m_options.profundus_regtest_enforcement) {
+    if (m_options.test_block_validity || chainparams.GetConsensus().QuantumShieldActiveAt(nHeight) || m_chainstate.m_chainman.m_options.profundus_regtest_enforcement) {
         // if nHeight <= 16, and include_dummy_extranonce=false this will fail due to bad-cb-length.
         if (BlockValidationState state{TestBlockValidity(m_chainstate, *pblock, /*check_pow=*/false, /*check_merkle_root=*/false)}; !state.IsValid()) {
             throw std::runtime_error(strprintf("TestBlockValidity failed: %s", state.ToString()));
@@ -345,7 +345,8 @@ void BlockAssembler::addChunks()
         // work here; completed templates still undergo full validation.
         std::optional<std::uint64_t> candidate_work{m_profundus_fixture_work};
 #ifdef DENZUVE_ENABLE_QUANTUMSHIELD
-        if (m_chainstate.m_chainman.m_options.profundus_regtest_enforcement) {
+        const bool quantumshield_active = chainparams.GetConsensus().QuantumShieldActiveAt(nHeight);
+        if (quantumshield_active || m_chainstate.m_chainman.m_options.profundus_regtest_enforcement) {
             CCoinsViewMemPool view(&m_chainstate.CoinsTip(),*m_mempool);
             std::uint64_t count=0;
             bool missing=false;
@@ -361,8 +362,8 @@ void BlockAssembler::addChunks()
             }
             if (missing) candidate_work.reset();
             else candidate_work=profundus::tx::charge(m_profundus_fixture_work,count,
-                profundus::core_adapter::REGTEST_PROTECTED_COST,
-                profundus::core_adapter::REGTEST_PROTECTED_LIMIT);
+                quantumshield_active ? 1 : profundus::core_adapter::REGTEST_PROTECTED_COST,
+                quantumshield_active ? Consensus::Params::QUANTUMSHIELD_PROTECTED_INPUT_LIMIT : profundus::core_adapter::REGTEST_PROTECTED_LIMIT);
         }
 #endif
         // Check to see if this chunk will fit.
