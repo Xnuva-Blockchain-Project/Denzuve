@@ -1,3 +1,9 @@
+# Denzuve Profundus — current qualification correction, 4 December 2026
+
+The dated preparation record below is retained as historical evidence, not current configuration. Approved production build includes native mining, RandomX and Quantum Shield. Mainnet RandomX and Quantum Shield activation is scheduled at height 6000; RandomX epoch 2048. Preserve existing chain history, monetary policy and wallet data. The previous corrective object compilation passed at 0a147699c62791b0a8d8c3cb1286246b81f51f9d; subsequent rebranding requires a fresh configuration/build. The active source directory is now `denzuve-core`, with neutral XNUVA library and executable targets and Denzuve public executable identity. Never overwrite production data or interrupt Aurzola. Run a single isolated T620 campaign against a reviewed exact source commit, with mining and Quantum Shield enabled, then establish live network, wallet, treasury, restart and sustained-operation evidence before release approval.
+
+---
+
 # Denzuve Profundus — T620 qualification handover
 
 Status: preparation only, 3 December 2026. Owner direction: reuse applicable Aurzola evidence and run one comprehensive Denzuve campaign on T620 after the integrated build and implementation gates are ready. Do not interrupt the current Aurzola campaign.

@@ -114,7 +114,7 @@ def main():
         if a.openssl_root:
             options.append("-DOPENSSL_ROOT_DIR="+str(a.openssl_root.resolve(strict=True)))
         report["configure_options"]=options
-        require("configure",["cmake","-S",ROOT/"taox-core","-B",build,*options])
+        require("configure",["cmake","-S",ROOT/"denzuve-core","-B",build,*options])
         cache = {}
         for line in (build / "CMakeCache.txt").read_text().splitlines():
             if line.startswith(("//", "#")) or "=" not in line:
@@ -133,7 +133,7 @@ def main():
         }
         if bad:
             raise RuntimeError("Production feature configuration mismatch: " + str(bad))
-        pin_text=(ROOT/"taox-core/cmake/XnuvaModulePins.cmake").read_text()
+        pin_text=(ROOT/"denzuve-core/cmake/XnuvaModulePins.cmake").read_text()
         pins=dict(re.findall(r'^set\(XNUVA_([A-Z_]+)_REVISION "([0-9a-f]{40})"\)$',pin_text,re.M))
         report["configured_native_pins"]={}
         for folder,key in PINS.items():

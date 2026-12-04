@@ -51,7 +51,7 @@ and continued respect for upstream attribution.
 
 ## Repository structure
 
-The modernised application source is under `taox-core/`.
+The modernised application source is under `denzuve-core/`.
 
 Historical source and migration records are retained
 for provenance and compatibility analysis.

@@ -26,7 +26,7 @@ jobs:
       - name: Fetch exact staged shared source
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          revision="$(sed -n 's/^set(XNUVA_QUANTUMSHIELD_REFERENCE_REVISION "\([0-9a-f]*\)")$/\1/p' taox-core/cmake/XnuvaModulePins.cmake)"
+          revision="$(sed -n 's/^set(XNUVA_QUANTUMSHIELD_REFERENCE_REVISION "\([0-9a-f]*\)")$/\1/p' denzuve-core/cmake/XnuvaModulePins.cmake)"
           test "${#revision}" -eq 40
           git init /tmp/dzuv-qs-reference
           git -C /tmp/dzuv-qs-reference fetch --depth 1 https://github.com/Xnuva-Blockchain-Project/Aurzola.git "$revision"

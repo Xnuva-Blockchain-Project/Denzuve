@@ -33,7 +33,7 @@ jobs:
           cmake -P programme/qualification/denzuve-profundus/identity_contract.cmake
       - name: Configure all candidate features
         run: |
-          cmake -G Ninja -S taox-core -B /tmp/dzuv-delta -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DDENZUVE_NATIVE_CPU_MINING=ON -DDENZUVE_ENABLE_QUANTUMSHIELD=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=ON -DXNUVA_SHARED_LOCALISATION=ON -DWITH_CCACHE=OFF
+          cmake -G Ninja -S denzuve-core -B /tmp/dzuv-delta -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DDENZUVE_NATIVE_CPU_MINING=ON -DDENZUVE_ENABLE_QUANTUMSHIELD=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=ON -DXNUVA_SHARED_LOCALISATION=ON -DWITH_CCACHE=OFF
       - name: Compile changed native translation units only
         run: |
           python3 -B - <<'PY'
@@ -42,7 +42,7 @@ jobs:
           inventory=subprocess.check_output(["ninja","-C",build,"-t","targets","all"],text=True)
           targets=[line.split(": ",1)[0] for line in inventory.splitlines() if ": " in line]
           required={
-              "bitcoin_node":["validation.cpp","node/miner.cpp","node/cpu_mining.cpp","node/profundus_adapter.cpp","rpc/blockchain.cpp"],
+              "xnuva_core_node":["validation.cpp","node/miner.cpp","node/cpu_mining.cpp","node/profundus_adapter.cpp","rpc/blockchain.cpp"],
               "test_util":["setup_common.cpp"],
               "test_bitcoin":["native_cpu_mining_tests.cpp","profundus_adapter_tests.cpp","profundus_wallet_recovery_tests.cpp","profundus_native_wallet_tests.cpp","wallet/profundus_records.cpp"],
               "profundus_pq_provider":["provider.cpp"],

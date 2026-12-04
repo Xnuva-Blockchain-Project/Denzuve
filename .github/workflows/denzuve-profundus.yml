@@ -3,7 +3,7 @@ on:
   push:
     branches: [development/denzuve-profundus]
     paths:
-      - 'taox-core/**'
+      - 'denzuve-core/**'
       - '.github/workflows/denzuve-profundus.yml'
   workflow_dispatch:
 permissions:
@@ -30,14 +30,14 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git rev-parse HEAD
-          cmake -S taox-core -B /tmp/dzuv-build -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
+          cmake -S denzuve-core -B /tmp/dzuv-build -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
           grep -Fx 'TAO_ENABLE_RANDOMX:BOOL=ON' /tmp/dzuv-build/CMakeCache.txt
-          test "$(git -C /tmp/dzuv-build/_deps/taox_shared_randomx_foundation-src rev-parse HEAD)" = "$(sed -n 's/^set(XNUVA_RANDOMX_REVISION "\([0-9a-f]*\)")$/\1/p' taox-core/cmake/XnuvaModulePins.cmake)"
+          test "$(git -C /tmp/dzuv-build/_deps/taox_shared_randomx_foundation-src rev-parse HEAD)" = "$(sed -n 's/^set(XNUVA_RANDOMX_REVISION "\([0-9a-f]*\)")$/\1/p' denzuve-core/cmake/XnuvaModulePins.cmake)"
       - name: Build and execute exact RandomX adapter targets
         run: |
-          cmake --build /tmp/dzuv-build --parallel 2 --target tao-randomx-selftest tao-randomx-wrong-seed-test
-          find /tmp/dzuv-build -type f -name tao-randomx-selftest -print
-          for name in tao-randomx-selftest tao-randomx-wrong-seed-test; do
+          cmake --build /tmp/dzuv-build --parallel 2 --target xnuva_randomx_selftest xnuva_randomx_wrong_seed_test
+          find /tmp/dzuv-build -type f -name xnuva-randomx-selftest -print
+          for name in xnuva-randomx-selftest xnuva-randomx-wrong-seed-test; do
             binary="$(find /tmp/dzuv-build -type f -name "$name" -print)"
             test -n "$binary"
             test -x "$binary"

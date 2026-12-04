@@ -32,12 +32,12 @@ jobs:
           cmake -P programme/qualification/denzuve-profundus/identity_contract.cmake
       - name: Configure unified native candidate
         run: |
-          cmake -S taox-core -B /tmp/dzuv-integrated -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DDENZUVE_NATIVE_CPU_MINING=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=ON -DXNUVA_SHARED_LOCALISATION=ON -DWITH_CCACHE=OFF
+          cmake -S denzuve-core -B /tmp/dzuv-integrated -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DDENZUVE_NATIVE_CPU_MINING=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=ON -DXNUVA_SHARED_LOCALISATION=ON -DWITH_CCACHE=OFF
           grep -Fx 'DENZUVE_NATIVE_CPU_MINING:BOOL=ON' /tmp/dzuv-integrated/CMakeCache.txt
           grep -Fx 'XNUVA_SHARED_LOCALISATION:BOOL=ON' /tmp/dzuv-integrated/CMakeCache.txt
       - name: Build unified daemon, GUI and regression targets once
         run: |
-          cmake --build /tmp/dzuv-integrated --parallel 2 --target bitcoind bitcoin-cli bitcoin-qt test_bitcoin tao-randomx-selftest tao-randomx-wrong-seed-test
+          cmake --build /tmp/dzuv-integrated --parallel 2 --target bitcoind bitcoin-cli bitcoin-qt test_bitcoin xnuva-randomx-selftest xnuva-randomx-wrong-seed-test
           test -x /tmp/dzuv-integrated/bin/denzuved
           test -x /tmp/dzuv-integrated/bin/denzuve-cli
           test -x /tmp/dzuv-integrated/bin/denzuve-qt
@@ -55,7 +55,7 @@ jobs:
               raise SystemExit(f'Unexpected inventory: {names}')
           subprocess.run(args+['--output-on-failure','--no-tests=error'],check=True)
           PY
-          for name in tao-randomx-selftest tao-randomx-wrong-seed-test; do
+          for name in xnuva-randomx-selftest xnuva-randomx-wrong-seed-test; do
             binary="$(find /tmp/dzuv-integrated -type f -name "$name" -print)"
             test -x "$binary"
             "$binary"
@@ -75,7 +75,7 @@ jobs:
       - name: Verify pinned reference and laboratory integration
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          revision="$(sed -n 's/^set(XNUVA_QUANTUMSHIELD_REFERENCE_REVISION "\([0-9a-f]*\)")$/\1/p' taox-core/cmake/XnuvaModulePins.cmake)"
+          revision="$(sed -n 's/^set(XNUVA_QUANTUMSHIELD_REFERENCE_REVISION "\([0-9a-f]*\)")$/\1/p' denzuve-core/cmake/XnuvaModulePins.cmake)"
           test "${#revision}" -eq 40
           git init /tmp/dzuv-qs-reference
           git -C /tmp/dzuv-qs-reference fetch --depth 1 https://github.com/Xnuva-Blockchain-Project/Aurzola.git "$revision"

@@ -4,7 +4,7 @@ on:
     branches: [development/denzuve-profundus]
     paths:
       - 'programme/qualification/denzuve-profundus/**'
-      - 'taox-core/cmake/XnuvaModulePins.cmake'
+      - 'denzuve-core/cmake/XnuvaModulePins.cmake'
       - '.github/workflows/denzuve-profundus-modules.yml'
   workflow_dispatch:
 permissions:
@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pins=taox-core/cmake/XnuvaModulePins.cmake
+          pins=denzuve-core/cmake/XnuvaModulePins.cmake
           fetch_module() {
             local module="$1" variable="$2" dest="$3" revision
             revision="$(sed -n "s/^set(${variable} \"\([0-9a-f]*\)\")$/\1/p" "$pins")"

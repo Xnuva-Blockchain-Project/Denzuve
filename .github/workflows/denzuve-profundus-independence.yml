@@ -24,8 +24,8 @@ jobs:
       - name: Configure pinned shared arithmetic integration
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          cmake -S taox-core -B /tmp/dzuv-independent -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
-          pins=taox-core/cmake/XnuvaModulePins.cmake
+          cmake -S denzuve-core -B /tmp/dzuv-independent -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
+          pins=denzuve-core/cmake/XnuvaModulePins.cmake
           for pair in 'dzuv_transition XNUVA_POW_TRANSITION_REVISION' 'dzuv_retarget XNUVA_RETARGET_REVISION' 'dzuv_target_work XNUVA_TARGET_WORK_REVISION'; do
             set -- $pair
             revision="$(sed -n "s/^set($2 \"\([0-9a-f]*\)\")$/\1/p" "$pins")"

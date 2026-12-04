@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 cmake_minimum_required(VERSION 3.22)
 get_filename_component(root "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
-include("${root}/taox-core/cmake/XnuvaIdentity.cmake")
-xnuva_read_identity("${root}/taox-core/localisation/identity/denzuve.json")
+include("${root}/denzuve-core/cmake/XnuvaIdentity.cmake")
+xnuva_read_identity("${root}/denzuve-core/localisation/identity/denzuve.json")
 if(NOT XNUVA_ID_project_id STREQUAL "denzuve" OR NOT XNUVA_ID_ticker STREQUAL "DZUV" OR NOT XNUVA_ID_application_name STREQUAL "Denzuve Core" OR NOT XNUVA_ID_base_unit_singular STREQUAL "Princeps" OR NOT XNUVA_ID_base_unit_plural STREQUAL "Principes" OR NOT XNUVA_ID_payment_uri_label STREQUAL "denzuve:")
   message(FATAL_ERROR "Currency identity mismatch")
 endif()
