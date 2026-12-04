@@ -93,9 +93,10 @@ public:
 
         consensus.powLimit =
             uint256{"00000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
-        // Mainnet activation requires a separately approved height.
-        consensus.randomx_activation_height = -1;
-        consensus.randomx_seed_epoch_length = 0;
+        // Owner-approved forward-only mainnet transition (2026-12-04).
+        // Historical Scrypt remains mandatory through block 5999.
+        consensus.randomx_activation_height = 6000;
+        consensus.randomx_seed_epoch_length = 2048;
         consensus.nPowTargetTimespan = 10 * 60;
         consensus.nPowTargetSpacing = 5 * 60;
         consensus.fPowAllowMinDifficultyBlocks = false;
