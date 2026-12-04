@@ -213,16 +213,13 @@ BOOST_AUTO_TEST_CASE(ChainParams_SIGNET_sanity)
 }
 
 
-// TaoX experimental activation policy. This fixture does not enable mainnet.
+// Verify the actual owner-approved mainnet activation policy.
 BOOST_AUTO_TEST_CASE(taox_randomx_activation_boundary)
 {
     auto params = CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus();
 
-    // The production setting remains disabled.
-    BOOST_CHECK_EQUAL(params.randomx_activation_height, -1);
-
-    params.randomx_activation_height = 6000;
-    params.randomx_seed_epoch_length = 16;
+    BOOST_REQUIRE_EQUAL(params.randomx_activation_height, 6000);
+    BOOST_REQUIRE_EQUAL(params.randomx_seed_epoch_length, 2048);
 
     using taox::consensus::PoWAlgorithm;
     using taox::consensus::SelectPoWAlgorithm;
@@ -236,24 +233,24 @@ BOOST_AUTO_TEST_CASE(taox_randomx_activation_boundary)
 
     BOOST_CHECK(!RandomXSeedHeight(5999, params));
 
-    for (int height : {6000, 6001, 6015}) {
+    for (int height : {6000, 6001, 8047}) {
         BOOST_REQUIRE(RandomXSeedHeight(height, params));
         BOOST_CHECK_EQUAL(*RandomXSeedHeight(height, params), 5999);
     }
 
-    BOOST_REQUIRE(RandomXSeedHeight(6016, params));
-    BOOST_CHECK_EQUAL(*RandomXSeedHeight(6016, params), 6015);
+    BOOST_REQUIRE(RandomXSeedHeight(8048, params));
+    BOOST_CHECK_EQUAL(*RandomXSeedHeight(8048, params), 8047);
 
-    BOOST_REQUIRE(RandomXSeedHeight(6032, params));
-    BOOST_CHECK_EQUAL(*RandomXSeedHeight(6032, params), 6031);
+    BOOST_REQUIRE(RandomXSeedHeight(10096, params));
+    BOOST_CHECK_EQUAL(*RandomXSeedHeight(10096, params), 10095);
 }
 
 BOOST_AUTO_TEST_CASE(taox_randomx_difficulty_continuity)
 {
     auto params = CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus();
 
-    params.randomx_activation_height = 6000;
-    params.randomx_seed_epoch_length = 16;
+    BOOST_REQUIRE_EQUAL(params.randomx_activation_height, 6000);
+    BOOST_REQUIRE_EQUAL(params.randomx_seed_epoch_length, 2048);
 
     BOOST_REQUIRE_EQUAL(params.DifficultyAdjustmentInterval(), 2);
     BOOST_CHECK(!params.fPowNoRetargeting);
