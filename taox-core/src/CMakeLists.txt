@@ -345,7 +345,7 @@ target_link_libraries(bitcoin_node
 )
 # Optional Denzuve-only regtest native mining candidate.
 # No GUI/RPC entrypoint or mainnet mining permission is added here.
-option(DENZUVE_NATIVE_CPU_MINING "Build isolated regtest CPU mining adapter" OFF)
+option(DENZUVE_NATIVE_CPU_MINING "Build native CPU mining with canonical mainnet readiness checks" OFF)
 if(DENZUVE_NATIVE_CPU_MINING)
   if(NOT TAO_ENABLE_RANDOMX)
     message(FATAL_ERROR "Native mining candidate requires pinned RandomX")
@@ -487,7 +487,7 @@ endif()
 
 
 # Optional native Quantum Shield laboratory adapter; no production activation.
-option(DENZUVE_ENABLE_QUANTUMSHIELD "Build isolated native Quantum Shield candidate" OFF)
+option(DENZUVE_ENABLE_QUANTUMSHIELD "Build native Quantum Shield modules and wallet bridge (mainnet activation not configured)" OFF)
 if(DENZUVE_ENABLE_QUANTUMSHIELD)
   include("${PROJECT_SOURCE_DIR}/cmake/DenzuveQuantumShield.cmake")
 endif()
