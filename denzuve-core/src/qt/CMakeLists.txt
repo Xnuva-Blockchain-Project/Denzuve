@@ -312,7 +312,7 @@ endif()
 
 add_executable(xnuva_wallet_gui
   main.cpp
-  ../init/bitcoin-qt.cpp
+  ../init/gui_monolithic.cpp
 )
 
 add_windows_resources(xnuva_wallet_gui res/bitcoin-qt-res.rc)
@@ -333,7 +333,7 @@ endif()
 if(ENABLE_IPC)
   add_executable(xnuva_gui_ipc
     main.cpp
-    ../init/bitcoin-gui.cpp
+    ../init/gui_ipc.cpp
   )
   target_link_libraries(xnuva_gui_ipc
     core_interface

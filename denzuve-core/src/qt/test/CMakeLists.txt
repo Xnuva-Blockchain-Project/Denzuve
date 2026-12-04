@@ -11,14 +11,14 @@ add_executable(test_bitcoin-qt
   test_main.cpp
   uritests.cpp
   util.cpp
-  ../../init/bitcoin-qt.cpp
+  ../../init/gui_monolithic.cpp
 )
 
 add_windows_application_manifest(test_bitcoin-qt)
 
 target_link_libraries(test_bitcoin-qt
   core_interface
-  bitcoinqt
+  xnuva_core_gui
   test_util
   bitcoin_node
   Boost::headers

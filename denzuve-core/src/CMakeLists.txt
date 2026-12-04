@@ -236,8 +236,8 @@ if(ENABLE_WALLET)
 
   if(BUILD_WALLET_TOOL)
     add_executable(xnuva_wallet_tool
-      bitcoin-wallet.cpp
-      init/bitcoin-wallet.cpp
+      wallet_tool_main.cpp
+      init/wallet_tool.cpp
       wallet/wallettool.cpp
     )
     add_windows_resources(xnuva_wallet_tool bitcoin-wallet-res.rc)
@@ -424,7 +424,7 @@ endif()
 
 # Bitcoin wrapper executable that can call other executables.
 if(BUILD_BITCOIN_BIN)
-  add_executable(xnuva_command bitcoin.cpp)
+  add_executable(xnuva_command command_main.cpp)
   add_windows_resources(xnuva_command bitcoin-res.rc)
   add_windows_application_manifest(xnuva_command)
   target_link_libraries(xnuva_command core_interface xnuva_core_common xnuva_core_util)
@@ -434,8 +434,8 @@ endif()
 # Bitcoin Core bitcoind.
 if(BUILD_DAEMON)
   add_executable(xnuva_daemon
-    bitcoind.cpp
-    init/bitcoind.cpp
+    daemon_main.cpp
+    init/daemon.cpp
   )
   add_windows_resources(xnuva_daemon bitcoind-res.rc)
   add_windows_application_manifest(xnuva_daemon)
@@ -448,8 +448,8 @@ if(BUILD_DAEMON)
 endif()
 if(ENABLE_IPC AND BUILD_DAEMON)
   add_executable(xnuva_node_ipc
-    bitcoind.cpp
-    init/bitcoin-node.cpp
+    daemon_main.cpp
+    init/node_ipc.cpp
   )
   target_link_libraries(xnuva_node_ipc
     core_interface
@@ -479,7 +479,7 @@ target_link_libraries(xnuva_core_cli
 
 # Bitcoin Core RPC client
 if(BUILD_CLI)
-  add_executable(xnuva_rpc_cli bitcoin-cli.cpp)
+  add_executable(xnuva_rpc_cli rpc_cli_main.cpp)
   add_windows_resources(xnuva_rpc_cli bitcoin-cli-res.rc)
   add_windows_application_manifest(xnuva_rpc_cli)
   target_link_libraries(xnuva_rpc_cli
@@ -495,7 +495,7 @@ endif()
 
 
 if(BUILD_TX)
-  add_executable(xnuva_transaction_tool bitcoin-tx.cpp)
+  add_executable(xnuva_transaction_tool transaction_tool_main.cpp)
   add_windows_resources(xnuva_transaction_tool bitcoin-tx-res.rc)
   add_windows_application_manifest(xnuva_transaction_tool)
   target_link_libraries(xnuva_transaction_tool
@@ -509,7 +509,7 @@ endif()
 
 
 if(BUILD_UTIL)
-  add_executable(xnuva_utility bitcoin-util.cpp)
+  add_executable(xnuva_utility utility_main.cpp)
   add_windows_resources(xnuva_utility bitcoin-util-res.rc)
   add_windows_application_manifest(xnuva_utility)
   target_link_libraries(xnuva_utility
@@ -539,7 +539,7 @@ if(BUILD_KERNEL_LIB)
   endif()
   if(BUILD_UTIL_CHAINSTATE)
     add_executable(xnuva_chainstate_tool
-      bitcoin-chainstate.cpp
+      chainstate_tool_main.cpp
     )
     add_windows_application_manifest(xnuva_chainstate_tool)
     target_link_libraries(xnuva_chainstate_tool
