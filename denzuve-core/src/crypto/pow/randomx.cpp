@@ -1,7 +1,7 @@
 // TaoX experimental adapter around the pinned shared RandomX V2 foundation.
 // Used by the existing contextual PoW adapter; mainnet RandomX remains disabled.
 // The shared engine returns RAW bytes: preserve them without endianness reversal.
-#include <tao/crypto/randomx.h>
+#include <crypto/pow/randomx.h>
 
 #include <primitives/block.h>
 #include <streams.h>
@@ -12,7 +12,7 @@
 #include <optional>
 #include <stdexcept>
 
-namespace tao::experimental {
+namespace xnuva::pow {
 
 struct RandomXLightHasher::Impl {
     xnuva::randomx_foundation::LightHasher engine;
@@ -158,4 +158,4 @@ uint256 RandomXFullHasher::HashHeaderForWorker(
             }));
 }
 
-} // namespace tao::experimental
+} // namespace xnuva::pow

@@ -3,7 +3,7 @@
 
 #include <arith_uint256.h>
 #include <primitives/block.h>
-#include <tao/crypto/randomx.h>
+#include <crypto/pow/randomx.h>
 #include <uint256.h>
 
 #include <cstdint>
@@ -42,9 +42,9 @@ int main()
         const std::span<const unsigned char> wrong_bytes{
             wrong_seed.data(), wrong_seed.size()};
 
-        tao::experimental::RandomXLightHasher correct_hasher{
+        xnuva::pow::RandomXLightHasher correct_hasher{
             std::as_bytes(correct_bytes)};
-        tao::experimental::RandomXLightHasher wrong_hasher{
+        xnuva::pow::RandomXLightHasher wrong_hasher{
             std::as_bytes(wrong_bytes)};
 
         arith_uint256 target;

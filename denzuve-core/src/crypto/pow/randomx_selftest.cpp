@@ -1,6 +1,6 @@
 // XNUVA reference vectors reused independently in the TAO adapter.
 // This is an isolated cryptographic self-test, NOT a TAO consensus test.
-#include <tao/crypto/randomx.h>
+#include <crypto/pow/randomx.h>
 
 #include <primitives/block.h>
 #include <uint256.h>
@@ -27,7 +27,7 @@ uint256 UncachedHeaderHash(
         seed.data(), seed.size()
     };
 
-    tao::experimental::RandomXLightHasher reference{
+    xnuva::pow::RandomXLightHasher reference{
         std::as_bytes(bytes)
     };
 
@@ -48,7 +48,7 @@ void QualifyCachedHeaderHash(
     const CBlockHeader& original,
     const uint256& seed_a)
 {
-    using tao::experimental::RandomXHeaderHashV2;
+    using xnuva::pow::RandomXHeaderHashV2;
     using Clock = std::chrono::steady_clock;
 
     // Change only one byte of the original seed.
@@ -200,7 +200,7 @@ int main()
         const std::span<const char> key_span{key.data(), key.size()};
         const std::span<const char> input_span{input.data(), input.size()};
 
-        const auto digest{tao::experimental::RandomXHashV2(
+        const auto digest{xnuva::pow::RandomXHashV2(
             std::as_bytes(input_span), std::as_bytes(key_span))};
         if (digest.GetHex() !=
             "6fdb4cfbfbb4c5c966df8309e8fcec67"
@@ -228,7 +228,7 @@ int main()
             std::cerr << "FAIL: serialized header SHA256d reference\n";
             return 1;
         }
-        const auto header_digest{tao::experimental::RandomXHeaderHashV2(
+        const auto header_digest{xnuva::pow::RandomXHeaderHashV2(
             header, seed)};
         if (header_digest.GetHex() !=
             "80b59afe417178f46435a111204c14604"
@@ -248,8 +248,8 @@ int main()
             seed.data(), seed.size()};
         const auto seed_key = std::as_bytes(seed_bytes);
 
-        tao::experimental::RandomXLightHasher light{seed_key};
-        tao::experimental::RandomXFullHasher full{seed_key, 2};
+        xnuva::pow::RandomXLightHasher light{seed_key};
+        xnuva::pow::RandomXFullHasher full{seed_key, 2};
 
         const uint256 full_reference = full.HashHeader(header);
 

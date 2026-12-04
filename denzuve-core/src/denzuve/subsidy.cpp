@@ -1,10 +1,10 @@
 // TAO Revival subsidy adapter for Bitcoin Core 31.1.
 // UNTESTED / DO NOT RELEASE.
 
-#include <tao/subsidy.h>
+#include <denzuve/subsidy.h>
 #include <consensus/params.h>
 
-namespace tao {
+namespace denzuve::monetary {
 
 CAmount GetBlockSubsidy(const int height, const Consensus::Params& params)
 {
@@ -16,4 +16,4 @@ CAmount GetBlockSubsidy(const int height, const Consensus::Params& params)
     return subsidy;
 }
 
-} // namespace tao
+} // namespace denzuve::monetary

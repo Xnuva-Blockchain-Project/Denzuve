@@ -1,7 +1,7 @@
 // TAO Revival experimental RandomX v2 hashing interface.
 // DO NOT RELEASE: no hard-fork height, PoW switch or live validation is defined.
-#ifndef TAO_CRYPTO_RANDOMX_EXPERIMENTAL_H
-#define TAO_CRYPTO_RANDOMX_EXPERIMENTAL_H
+#ifndef XNUVA_CRYPTO_POW_RANDOMX_H
+#define XNUVA_CRYPTO_POW_RANDOMX_H
 
 #include <uint256.h>
 
@@ -13,7 +13,7 @@
 
 class CBlockHeader;
 
-namespace tao::experimental {
+namespace xnuva::pow {
 
 // RandomX v2 uses a consensus-defining variant. This code deliberately uses
 // XNUVA's pinned RandomX source, not an unversioned system librandomx.
@@ -71,6 +71,15 @@ uint256 RandomXHashV2(std::span<const std::byte> input,
 uint256 RandomXHeaderHashV2(const CBlockHeader& header,
                            const uint256& seed_block_id);
 
-} // namespace tao::experimental
+} // namespace xnuva::pow
 
-#endif // TAO_CRYPTO_RANDOMX_EXPERIMENTAL_H
+// Transitional source compatibility until all consumers are audited.
+namespace tao { namespace experimental {
+using xnuva::pow::RandomXLightHasher;
+using xnuva::pow::RandomXFullHasher;
+using xnuva::pow::MiningPreparationCancelled;
+using xnuva::pow::RandomXHashV2;
+using xnuva::pow::RandomXHeaderHashV2;
+} }
+
+#endif // XNUVA_CRYPTO_POW_RANDOMX_H
