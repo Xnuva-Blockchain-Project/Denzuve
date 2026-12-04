@@ -34,6 +34,8 @@ jobs:
       - name: Configure full required native feature set
         run: |
           cmake -G Ninja -S denzuve-core -B /tmp/profundus-delta -DCMAKE_BUILD_TYPE=Release -DTAO_ENABLE_RANDOMX=ON -DDENZUVE_NATIVE_CPU_MINING=ON -DDENZUVE_ENABLE_QUANTUMSHIELD=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=ON -DBUILD_GUI_TESTS=ON -DXNUVA_SHARED_LOCALISATION=ON -DWITH_CCACHE=OFF -DWITH_DBUS=OFF -DWITH_QRENCODE=OFF
+      - name: Fail fast on feature configuration and exact module pins
+        run: python3 -B programme/qualification/denzuve-profundus/production_preflight.py /tmp/profundus-delta
       - name: Compile corrective translation units only
         run: |
           python3 -B - <<'PY'
