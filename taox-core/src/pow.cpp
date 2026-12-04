@@ -24,6 +24,13 @@ unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHead
         return nProofOfWorkLimit;
     }
 
+    // The forward-only algorithm transition has one exact target. Do not
+    // carry Scrypt mining difficulty into the first RandomX block.
+    if (params.randomx_activation_height > 0 && params.randomx_initial_nbits != 0 &&
+        pindexLast->nHeight + 1 == params.randomx_activation_height) {
+        return params.randomx_initial_nbits;
+    }
+
     // Only change once per difficulty adjustment interval
     if ((pindexLast->nHeight+1) % params.DifficultyAdjustmentInterval() != 0)
     {
@@ -87,6 +94,12 @@ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nF
 // or decrease beyond the permitted limits.
 bool PermittedDifficultyTransition(const Consensus::Params& params, int64_t height, uint32_t old_nbits, uint32_t new_nbits)
 {
+    // Header presync and redownload must enforce the same exact transition
+    // target as contextual block validation and mining templates.
+    if (params.randomx_activation_height > 0 && params.randomx_initial_nbits != 0 &&
+        height == params.randomx_activation_height) {
+        return new_nbits == params.randomx_initial_nbits;
+    }
     if (params.fPowAllowMinDifficultyBlocks) return true;
 
     if (height % params.DifficultyAdjustmentInterval() == 0) {
