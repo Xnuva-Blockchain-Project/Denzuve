@@ -483,7 +483,8 @@ bool Eligible(const ::wallet::CWallet& owner) {
         !owner.IsWalletFlagSet(::wallet::WALLET_FLAG_EXTERNAL_SIGNER);
 }
 }
-bool CheckCustodyRecords(::wallet::DatabaseBatch& batch,bool expected) noexcept {
+bool CheckCustodyRecords(::wallet::DatabaseBatch& batch,bool expected,
+    const uint256* genesis,std::set<CScript>* scripts) noexcept {
     try {
         DataStream prefix;
         prefix << std::string(RECORD_TYPE);
@@ -504,6 +505,13 @@ bool CheckCustodyRecords(::wallet::DatabaseBatch& batch,bool expected) noexcept 
             if(!std::equal(identity.second.first.begin(),identity.second.first.end(),record.envelope.begin()+4) ||
                !std::equal(identity.second.second.begin(),identity.second.second.end(),record.envelope.begin()+36))
                 return false;
+            if(genesis && !std::equal(identity.second.first.begin(),identity.second.first.end(),genesis->begin()))
+                return false;
+            if(scripts) {
+                CScript script;
+                script << OP_2 << std::vector<unsigned char>(identity.second.second.begin(),identity.second.second.end());
+                if(!scripts->insert(script).second) return false;
+            }
             found=true;
         }
     } catch(...) { return false; }
@@ -540,6 +548,9 @@ std::optional<wallet::PublicPair> CreateCustodyRecord(
                 return false;
             }
             if(!owner.LoadWalletFlags(flags)) return false;
+            CScript script;
+            script << OP_2 << std::vector<unsigned char>(commitment.begin(),commitment.end());
+            owner.RegisterQuantumShieldScript(script);
             result=created->public_pair;
             return true;
         });
