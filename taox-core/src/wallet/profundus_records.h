@@ -138,4 +138,11 @@ struct CustodyRecord {
     ChainstateManager& manager, ::wallet::CWallet& owner) noexcept;
 [[nodiscard]] std::optional<wallet::PublicPair> RecoverCustodyRecord(
     ChainstateManager& manager, ::wallet::CWallet& owner, const tx::Digest& commitment) noexcept;
+// Internal explicit-approval signing path; no automatic coin selection or broadcast.
+[[nodiscard]] std::optional<wallet_lab::SpendPreview> PreviewProtectedSpend(
+    ChainstateManager& manager, ::wallet::CWallet& owner,
+    const CTransaction& unsigned_tx, const tx::Digest& commitment) noexcept;
+[[nodiscard]] std::optional<CMutableTransaction> SignProtectedSpend(
+    ChainstateManager& manager, ::wallet::CWallet& owner, const CTransaction& unsigned_tx,
+    const wallet_lab::SpendPreview& approved, CAmount max_fee) noexcept;
 }
