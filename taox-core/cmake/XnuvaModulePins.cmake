@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Denzuve Profundus candidate: shared engine update, qualification pending.
 # The legacy portable constructor and raw-digest interface remain in use.
-set(XNUVA_RANDOMX_REVISION "908a466710c252cc7f19563018d0924f24658d5c")
+# Unified six-coin engine; central workflow 47100216454 passed.
+set(XNUVA_RANDOMX_REVISION "9140db3fa502c01dc7459729b582b2dc69ddb5da")
 
 # Optional isolated regtest native mining and local readiness; no production recovery permission.
 set(XNUVA_MINING_REVISION "57fbf4ad24149f08f6ff51f7052c195653aabc1f")
