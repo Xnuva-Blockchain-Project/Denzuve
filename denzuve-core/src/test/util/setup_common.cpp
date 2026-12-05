@@ -278,12 +278,13 @@ public:
 // remain byte-for-byte unchanged.
 class DenzuveProtectedTestParams final : public CChainParams {
 public:
-    explicit DenzuveProtectedTestParams(const CChainParams& native)
+    explicit DenzuveProtectedTestParams(const CChainParams& native, bool activation_boundary = false)
         : CChainParams(native)
     {
         Assert(native.GetChainType()==ChainType::REGTEST);
         Assert(native.GetConsensus().hashGenesisBlock==uint256{"3feecd2d848a559f804e7738b06cff4b9cfa64e274756854c2983918a89af1ec"});
         consensus.SegwitHeight=0;
+        if (activation_boundary) consensus.quantumshield_activation_height=101;
     }
 };
 
@@ -300,12 +301,13 @@ ChainTestingSetup::ChainTestingSetup(const ChainType chainType, TestOpts opts)
                 Params());
     }
 
-    if (opts.profundus_regtest_enforcement) {
+    if (opts.profundus_regtest_enforcement || opts.quantumshield_activation_boundary_fixture) {
+        Assert(!(opts.profundus_regtest_enforcement && opts.quantumshield_activation_boundary_fixture));
         Assert(chainType==ChainType::REGTEST);
         Assert(!opts.denzuve_snapshot_reference);
         Assert(opts.coins_db_in_memory && opts.block_tree_db_in_memory);
         Assert(!m_has_custom_datadir);
-        m_test_chainparams=std::make_unique<DenzuveProtectedTestParams>(Params());
+        m_test_chainparams=std::make_unique<DenzuveProtectedTestParams>(Params(), opts.quantumshield_activation_boundary_fixture);
     }
 
     const CChainParams& chainparams =
@@ -476,7 +478,7 @@ TestChain100Setup::TestChain100Setup(
         // constructed fixtures during K10F; requalify on every run.
         // Witness commitments change the isolated protected fixture's tip.
         // Never weaken the ordinary historical fixture reference.
-        if (!opts.profundus_regtest_enforcement) {
+        if (!opts.profundus_regtest_enforcement && !opts.quantumshield_activation_boundary_fixture) {
             Assert(chain.Tip()->GetBlockHash().ToString() ==
                    "5a93a1067a38c3d0462e69d997a3b12b7dc7d1fd90f4bae91b58325900bb3e19");
         }

@@ -1,0 +1,45 @@
+name: Denzuve Quantum Shield production predicate boundary
+on:
+  push:
+    branches: [qualification/quantumshield-production-boundary-20261205]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: denzuve-qs-boundary-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  QT_QPA_PLATFORM: offscreen
+jobs:
+  consolidated:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 120
+    steps:
+      - name: Install existing qualification toolchain
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake ninja-build pkgconf python3 libevent-dev libboost-dev libsqlite3-dev libssl-dev openssl qt6-base-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools libgl-dev libqrencode-dev
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify exact source and prepare dependencies
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git submodule update --init modules/localisation
+          test "$(git -C modules/localisation rev-parse HEAD)" = e78d15a0db30585363ff8e4363e07c20d72c1c45
+          python3 -B -c 'import ast,pathlib; ast.parse(pathlib.Path("programme/qualification/denzuve-profundus/run_t620.py").read_text())'
+          cmake -P programme/qualification/denzuve-profundus/identity_contract.cmake
+      - name: Configure full required native feature set
+        run: |
+          cmake -G Ninja -S denzuve-core -B /tmp/profundus-delta -DCMAKE_BUILD_TYPE=Release -DXNUVA_ENABLE_RANDOMX=ON -DDENZUVE_NATIVE_CPU_MINING=ON -DDENZUVE_ENABLE_QUANTUMSHIELD=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_BITCOIN_BIN=ON -DBUILD_DAEMON=ON -DBUILD_CLI=ON -DBUILD_TX=ON -DBUILD_UTIL=ON -DBUILD_WALLET_TOOL=ON -DBUILD_GUI=ON -DBUILD_GUI_TESTS=ON -DXNUVA_SHARED_LOCALISATION=ON -DXNUVA_LEGACY_ARCHIVE_NAMES=OFF -DINSTALL_MAN=OFF -DWITH_CCACHE=OFF
+      - name: Fail fast on feature configuration and exact module pins
+        run: python3 -B programme/qualification/denzuve-profundus/production_preflight.py /tmp/profundus-delta
+      - name: Build native regression executable
+        run: cmake --build /tmp/profundus-delta --parallel 2 --target test_bitcoin
+      - name: Execute new activation predicate regression only
+        run: |
+          /tmp/profundus-delta/bin/test_bitcoin --run_test=profundus_adapter_tests/production_predicate_activation_boundary --catch_system_error=no --log_level=test_suite --report_level=detailed
+          echo 'Isolated production-predicate evidence only; not a mainnet activation or release approval.'
