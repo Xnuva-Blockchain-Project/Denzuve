@@ -268,17 +268,23 @@ BOOST_AUTO_TEST_CASE(blockmanager_flush_block_file)
     // Two blocks in the file
     BOOST_CHECK_EQUAL(blockman.CalculateCurrentUsage(), (TEST_BLOCK_SIZE + STORAGE_HEADER_BYTES) * 2);
 
-    // First two blocks are written as expected
-    // Errors are expected because block data is junk, thrown AFTER successful read
+    // Raw storage must preserve both deliberately incomplete blocks.
+    // Contextual PoW validation must reject them after deserialization:
+    // neither block has a verified parent in this RandomX-capable fixture.
+    for (const auto& pos : {pos1, pos2}) {
+        const auto raw = blockman.ReadRawBlock(pos);
+        BOOST_REQUIRE(raw);
+        BOOST_CHECK_EQUAL(raw->size(), TEST_BLOCK_SIZE);
+    }
     CBlock read_block;
     BOOST_CHECK_EQUAL(read_block.nVersion, 0);
     {
-        ASSERT_DEBUG_LOG("Errors in block header");
+        ASSERT_DEBUG_LOG("Denzuve disk read: missing verified RandomX parent");
         BOOST_CHECK(!blockman.ReadBlock(read_block, pos1, {}));
         BOOST_CHECK_EQUAL(read_block.nVersion, 1);
     }
     {
-        ASSERT_DEBUG_LOG("Errors in block header");
+        ASSERT_DEBUG_LOG("Denzuve disk read: missing verified RandomX parent");
         BOOST_CHECK(!blockman.ReadBlock(read_block, pos2, {}));
         BOOST_CHECK_EQUAL(read_block.nVersion, 2);
     }
