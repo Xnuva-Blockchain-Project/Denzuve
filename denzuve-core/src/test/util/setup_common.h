@@ -65,7 +65,7 @@ struct TestOpts {
     // Nonzero synthetic threshold for IBD boundary tests.
     bool denzuve_ibd_work_fixture{false};
     bool profundus_regtest_enforcement{false};
-    // Test-only isolated activation at height 101; exercise production predicate, not fixture bypass.
+    // Test-only activation at native coinbase maturity + 1; exercise production predicate, not fixture bypass.
     bool quantumshield_activation_boundary_fixture{false};
 };
 

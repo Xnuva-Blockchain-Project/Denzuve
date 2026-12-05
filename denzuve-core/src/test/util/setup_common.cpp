@@ -284,7 +284,7 @@ public:
         Assert(native.GetChainType()==ChainType::REGTEST);
         Assert(native.GetConsensus().hashGenesisBlock==uint256{"3feecd2d848a559f804e7738b06cff4b9cfa64e274756854c2983918a89af1ec"});
         consensus.SegwitHeight=0;
-        if (activation_boundary) consensus.quantumshield_activation_height=101;
+        if (activation_boundary) consensus.quantumshield_activation_height=COINBASE_MATURITY+1;
     }
 };
 

@@ -5,6 +5,7 @@
 #include <txmempool.h>
 #include <wallet_keys.hpp>
 #include <coins.h>
+#include <consensus/consensus.h>
 #include <consensus/validation.h>
 #include <primitives/transaction.h>
 #include <test/util/setup_common.h>
@@ -221,11 +222,12 @@ BOOST_FIXTURE_TEST_CASE(production_predicate_activation_boundary, DenzuveQuantum
     const auto genesis=manager.GetConsensus().hashGenesisBlock;
     BOOST_REQUIRE_EQUAL(genesis.GetHex(),"3feecd2d848a559f804e7738b06cff4b9cfa64e274756854c2983918a89af1ec");
     BOOST_REQUIRE_EQUAL(manager.GetConsensus().SegwitHeight,0);
-    BOOST_REQUIRE_EQUAL(manager.GetConsensus().quantumshield_activation_height,101);
+    constexpr int activation_height = COINBASE_MATURITY + 1;
+    BOOST_REQUIRE_EQUAL(manager.GetConsensus().quantumshield_activation_height,activation_height);
     BOOST_REQUIRE(!manager.m_options.profundus_regtest_enforcement);
     {
         LOCK(cs_main);
-        BOOST_REQUIRE_EQUAL(cs.m_chain.Height(),100);
+        BOOST_REQUIRE_EQUAL(cs.m_chain.Height(),activation_height-1);
         BOOST_CHECK(!manager.GetConsensus().QuantumShieldActiveAt(cs.m_chain.Height()));
         BOOST_CHECK(manager.GetConsensus().QuantumShieldActiveAt(cs.m_chain.Height()+1));
     }
@@ -250,7 +252,7 @@ BOOST_FIXTURE_TEST_CASE(production_predicate_activation_boundary, DenzuveQuantum
         LOCK(cs_main);
         BOOST_REQUIRE(cs.m_chain.Tip()->GetBlockHash()==funded.GetHash());
         BOOST_REQUIRE(cs.CoinsTip().HaveCoin(point));
-        BOOST_REQUIRE_EQUAL(cs.m_chain.Height(),101);
+        BOOST_REQUIRE_EQUAL(cs.m_chain.Height(),activation_height);
         BOOST_REQUIRE(manager.GetConsensus().QuantumShieldActiveAt(cs.m_chain.Height()));
     }
     CMutableTransaction spend;
@@ -308,7 +310,7 @@ BOOST_FIXTURE_TEST_CASE(production_predicate_activation_boundary, DenzuveQuantum
     {
         LOCK(cs_main);
         BOOST_REQUIRE(cs.m_chain.Tip()->GetBlockHash()==valid->GetHash());
-        BOOST_REQUIRE_EQUAL(cs.m_chain.Height(),102);
+        BOOST_REQUIRE_EQUAL(cs.m_chain.Height(),activation_height+1);
         BOOST_CHECK(!cs.CoinsTip().HaveCoin(point));
         BOOST_CHECK(cs.CoinsTip().HaveCoin(output));
         activation_block=manager.m_blockman.LookupBlockIndex(funded.GetHash());
@@ -319,7 +321,7 @@ BOOST_FIXTURE_TEST_CASE(production_predicate_activation_boundary, DenzuveQuantum
     BOOST_REQUIRE(cs.ActivateBestChain(state));
     {
         LOCK(cs_main);
-        BOOST_REQUIRE_EQUAL(cs.m_chain.Height(),100);
+        BOOST_REQUIRE_EQUAL(cs.m_chain.Height(),activation_height-1);
         BOOST_CHECK(!manager.GetConsensus().QuantumShieldActiveAt(cs.m_chain.Height()));
         BOOST_CHECK(!cs.CoinsTip().HaveCoin(point));
         BOOST_CHECK(!cs.CoinsTip().HaveCoin(output));
