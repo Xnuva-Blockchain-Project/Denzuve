@@ -68,6 +68,13 @@ static void DisableAllVersionBits(Consensus::Params& consensus)
     }
 }
 
+bool CChainParams::CheckHistoricalAnchor(int height, const uint256& hash) const
+{
+    // Only mainnet is bound to the observed historical height-636 block.
+    return GetChainType() != ChainType::MAIN || height != 636 ||
+           hash == uint256{"7e235df054e299f729ef32e136fe0acc198aa792422fd24bc0309ecbc4847c88"};
+}
+
 class CMainParams final : public CChainParams
 {
 public:
@@ -107,8 +114,10 @@ public:
         consensus.enforce_BIP94 = false;
         consensus.fPowNoRetargeting = false;
 
-        // No assumevalid shortcut until the Revival history has been revalidated.
-        consensus.nMinimumChainWork = uint256{};
+        // DZ-R6: cumulative work through the historical block at height 636.
+        // Legacy RPC ancestry and compact targets rechecked 2026-12-05.
+        // Independent full Profundus validation remains mandatory.
+        consensus.nMinimumChainWork = uint256{"00000000000000000000000000000000000000000000000000000001956a8c3d"};
         consensus.defaultAssumeValid = uint256{};
 
         pchMessageStart = {0xb3, 0x3d, 0xdc, 0x92};

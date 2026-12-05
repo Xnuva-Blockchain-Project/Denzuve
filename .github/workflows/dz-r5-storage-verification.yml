@@ -50,3 +50,6 @@ jobs:
           PY
           if grep -in 'taox' denzuve-core/src/node/blockstorage.cpp; then exit 1; fi
           echo 'Targeted regression only; not a production qualification.'
+      - name: Verify historical anchor and chainwork parameters
+        run: |
+          /tmp/profundus-delta/bin/test_bitcoin --run_test=pow_tests/denzuve_historical_anchor_parameters --catch_system_error=no --log_level=test_suite

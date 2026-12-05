@@ -88,6 +88,8 @@ public:
     };
 
     const Consensus::Params& GetConsensus() const { return consensus; }
+    //! Check the pinned historical mainnet anchor; no constraint on other heights or networks.
+    bool CheckHistoricalAnchor(int height, const uint256& hash) const;
     const MessageStartChars& MessageStart() const { return pchMessageStart; }
     uint16_t GetDefaultPort() const { return nDefaultPort; }
     std::vector<int> GetAvailableSnapshotHeights() const;

@@ -17,6 +17,23 @@
 
 BOOST_FIXTURE_TEST_SUITE(pow_tests, BasicTestingSetup)
 
+BOOST_AUTO_TEST_CASE(denzuve_historical_anchor_parameters)
+{
+    const auto main = CChainParams::Main();
+    const auto regtest = CChainParams::RegTest({});
+    const uint256 anchor{"7e235df054e299f729ef32e136fe0acc198aa792422fd24bc0309ecbc4847c88"};
+    const uint256 work{"00000000000000000000000000000000000000000000000000000001956a8c3d"};
+    BOOST_CHECK(main->GetConsensus().nMinimumChainWork == work);
+    BOOST_CHECK(main->GetConsensus().defaultAssumeValid.IsNull());
+    BOOST_CHECK_EQUAL(main->GetConsensus().randomx_activation_height, 6000);
+    BOOST_CHECK(main->CheckHistoricalAnchor(636, anchor));
+    BOOST_CHECK(!main->CheckHistoricalAnchor(636, uint256{}));
+    BOOST_CHECK(main->CheckHistoricalAnchor(635, uint256{}));
+    BOOST_CHECK(main->CheckHistoricalAnchor(637, uint256{}));
+    BOOST_CHECK(regtest->CheckHistoricalAnchor(636, uint256{}));
+    BOOST_CHECK(regtest->GetConsensus().nMinimumChainWork.IsNull());
+}
+
 /* Test calculation of next difficulty target with no constraints applying */
 BOOST_AUTO_TEST_CASE(get_next_work)
 {

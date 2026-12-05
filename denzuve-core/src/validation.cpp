@@ -4296,6 +4296,13 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
                              "TAO Revival height-1 checkpoint mismatch");
     }
 
+    // Preserve the independently rechecked buried Denzuve historical anchor.
+    if (!chainman.GetParams().CheckHistoricalAnchor(nHeight, block.GetHash())) {
+        return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER,
+                             "checkpoint-mismatch",
+                             "Denzuve historical height-636 anchor mismatch");
+    }
+
     // Check timestamp against prev
     if (block.GetBlockTime() <= pindexPrev->GetMedianTimePast())
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "time-too-old", "block's timestamp is too early");
