@@ -130,7 +130,7 @@ if(XNUVA_ENABLE_RANDOMX)
     xnuva::randomx_foundation
   )
 
-  # TaoX offline wrong-seed consensus-boundary fixture.
+  # Denzuve offline wrong-seed consensus-boundary fixture.
   add_executable(xnuva_randomx_wrong_seed_test
     crypto/pow/randomx_wrong_seed_test.cpp
   )
@@ -570,7 +570,7 @@ if(BUILD_FUZZ_BINARY)
   add_subdirectory(test/fuzz)
 endif()
 
-# TaoX experimental two-phase RandomX header-sync regression.
+# Denzuve experimental two-phase RandomX header-sync regression.
 # Explicit target only; not installed or included in default builds.
 if(BUILD_DAEMON)
   add_executable(xnuva_headerssync_regression EXCLUDE_FROM_ALL

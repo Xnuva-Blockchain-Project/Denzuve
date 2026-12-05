@@ -241,7 +241,7 @@ int main()
         // before constructing the full-memory dataset.
         QualifyCachedHeaderHash(header, seed);
 
-        // FULL-MEMORY TAOX HEADER PARITY
+        // FULL-MEMORY DENZUVE HEADER PARITY
         // Use the existing pinned 80-byte CBlockHeader fixture.
         // This is an offline adapter test, not network qualification.
         const std::span<const unsigned char> seed_bytes{
@@ -269,7 +269,7 @@ int main()
                     full.HashHeaderForWorker(worker, candidate);
 
                 if (actual != expected) {
-                    std::cerr << "FAIL: TaoX full/light mismatch"
+                    std::cerr << "FAIL: Denzuve full/light mismatch"
                               << " at nonce " << nonce
                               << " worker " << worker << '\n';
                     return 1;
@@ -278,7 +278,7 @@ int main()
         }
 
         std::cout
-            << "PASS: full-memory TaoX reference hash\n"
+            << "PASS: full-memory Denzuve reference hash\n"
             << "PASS: two workers match light-memory hashes"
             << " across four nonces\n";
         std::cout << "PASS: two pinned RandomX v2 reference vectors\n";

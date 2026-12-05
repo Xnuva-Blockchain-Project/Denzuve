@@ -1,4 +1,4 @@
-// TaoX experimental adapter around the pinned shared RandomX V2 foundation.
+// Denzuve experimental adapter around the pinned shared RandomX V2 foundation.
 // Used by the existing contextual PoW adapter; mainnet RandomX remains disabled.
 // The shared engine returns RAW bytes: preserve them without endianness reversal.
 #include <crypto/pow/randomx.h>
@@ -49,7 +49,7 @@ uint256 RandomXLightHasher::HashHeader(const CBlockHeader& header) const
     stream << header;
     if (stream.size() != 80) {
         throw std::runtime_error(
-            "TaoX RandomX block header serialization must be 80 bytes");
+            "Denzuve RandomX block header serialization must be 80 bytes");
     }
     return FromRawDigest(m_impl->engine.Hash80ByteHeader(
         std::span<const std::byte>{stream.data(), stream.size()}));
@@ -147,7 +147,7 @@ uint256 RandomXFullHasher::HashHeaderForWorker(
 
     if (stream.size() != 80) {
         throw std::runtime_error(
-            "TaoX RandomX header must be exactly 80 bytes");
+            "Denzuve RandomX header must be exactly 80 bytes");
     }
 
     return FromRawDigest(

@@ -186,7 +186,7 @@ public:
         consensus.nMinimumChainWork.SetNull();
         consensus.defaultAssumeValid.SetNull();
 
-        // Distinct from TaoX mainnet.
+        // Distinct from Denzuve mainnet.
         pchMessageStart = {0x74, 0x61, 0x78, 0x52};
         nDefaultPort = 31337;
         nPruneAfterHeight = 1000;
@@ -205,13 +205,13 @@ public:
         while (!CheckProofOfWork(genesis.GetPoWHash(),
                                  genesis.nBits, consensus)) {
             if (genesis.nNonce == std::numeric_limits<uint32_t>::max())
-                throw std::runtime_error("TaoX regtest genesis nonce exhausted");
+                throw std::runtime_error("Denzuve regtest genesis nonce exhausted");
             ++genesis.nNonce;
         }
 
         consensus.hashGenesisBlock = genesis.GetHash();
 
-        // Pinned TaoX RandomX regtest genesis, independently observed
+        // Pinned Denzuve RandomX regtest genesis, independently observed
         // through the running node's getblockchaininfo and getblockhash RPCs.
         constexpr uint256 expected_regtest_genesis{
             "3feecd2d848a559f804e7738b06cff4b9cfa64e274756854c2983918a89af1ec"
@@ -219,12 +219,12 @@ public:
 
         if (consensus.hashGenesisBlock != expected_regtest_genesis)
             throw std::runtime_error(
-                "TaoX regtest genesis identity mismatch");
+                "Denzuve regtest genesis identity mismatch");
 
         if (consensus.hashGenesisBlock ==
             CChainParams::Main()->GetConsensus().hashGenesisBlock)
             throw std::runtime_error(
-                "TaoX regtest genesis matches mainnet");
+                "Denzuve regtest genesis matches mainnet");
 
         vSeeds.clear();
         vFixedSeeds.clear();

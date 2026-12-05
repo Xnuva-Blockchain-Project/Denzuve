@@ -1,4 +1,4 @@
-// TaoX experimental RandomX two-phase header-sync regression.
+// Denzuve experimental RandomX two-phase header-sync regression.
 // Genuine regtest block fixtures. Not a production release test.
 
 #include <arith_uint256.h>

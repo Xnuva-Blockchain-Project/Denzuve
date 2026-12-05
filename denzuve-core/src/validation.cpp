@@ -4265,7 +4265,7 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
     if (block.nBits != GetNextWorkRequired(pindexPrev, &block, consensusParams))
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-diffbits", "incorrect proof of work");
 
-    // TaoX experimental contextual PoW verification.
+    // Denzuve experimental contextual PoW verification.
     // Retain the existing context-free Scrypt anti-DoS check.
     // The selector remains Scrypt-only; RandomX is disabled.
     // Mining templates have not yet solved proof of work.

@@ -1,4 +1,4 @@
-// Translation definition for the standalone TaoX
+// Translation definition for the standalone Denzuve
 // headers-sync regression executable.
 //
 // The actual daemon uses its own definition.

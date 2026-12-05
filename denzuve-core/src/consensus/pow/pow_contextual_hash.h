@@ -1,4 +1,4 @@
-// TaoX production contextual Proof-of-Work hashing.
+// Denzuve production contextual Proof-of-Work hashing.
 #ifndef XNUVA_CONSENSUS_POW_CONTEXTUAL_HASH_H
 #define XNUVA_CONSENSUS_POW_CONTEXTUAL_HASH_H
 

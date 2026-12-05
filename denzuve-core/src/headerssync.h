@@ -236,15 +236,15 @@ private:
     // Owned by this session and cleared on finalisation.
     // Original authenticated context, retained across phases.
     xnuva::consensus_pow::RandomXSeedTracker
-        m_taox_anchor_seed_tracker;
+        m_denzuve_anchor_seed_tracker;
 
     // First-phase verification context.
-    xnuva::consensus_pow::RandomXSeedTracker m_taox_seed_tracker;
+    xnuva::consensus_pow::RandomXSeedTracker m_denzuve_seed_tracker;
 
     // Independent second-phase verification context.
     xnuva::consensus_pow::RandomXSeedTracker
-        m_taox_redownload_seed_tracker;
-    bool m_taox_seed_context_ready{false};
+        m_denzuve_redownload_seed_tracker;
+    bool m_denzuve_seed_context_ready{false};
 
     /** NodeId of the peer (used for log messages) **/
     const NodeId m_id;

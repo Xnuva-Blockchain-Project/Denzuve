@@ -1,4 +1,4 @@
-// TaoX experimental bounded RandomX seed tracking.
+// Denzuve experimental bounded RandomX seed tracking.
 // Local development only. Not release-qualified.
 
 #ifndef XNUVA_CONSENSUS_POW_SEED_TRACKER_H

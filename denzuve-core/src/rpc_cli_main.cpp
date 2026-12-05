@@ -74,7 +74,7 @@ static void SetupCliArgs(ArgsManager& argsman)
 {
     SetupHelpOptions(argsman);
 
-    // TaoX currently supports mainnet and isolated regtest only.
+    // Denzuve currently supports mainnet and isolated regtest only.
     // Do not initialise unsupported networks while preparing CLI help.
     const auto defaultBaseParams = CreateBaseChainParams(ChainType::MAIN);
     const auto regtestBaseParams = CreateBaseChainParams(ChainType::REGTEST);

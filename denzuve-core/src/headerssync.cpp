@@ -48,7 +48,7 @@ HeadersSyncState::HeadersSyncState(NodeId id,
     // already-validated chain start. Never accept a peer-supplied
     // seed directly.
     if (m_consensus_params.randomx_activation_height != -1) {
-        m_taox_seed_tracker.Reset();
+        m_denzuve_seed_tracker.Reset();
 
         if (chain_start.IsValid(BLOCK_VALID_TREE) &&
             chain_start.nHeight >= 0) {
@@ -64,8 +64,8 @@ HeadersSyncState::HeadersSyncState(NodeId id,
 
                 if (ancestor &&
                     ancestor->IsValid(BLOCK_VALID_TREE)) {
-                    m_taox_seed_context_ready =
-                        m_taox_seed_tracker
+                    m_denzuve_seed_context_ready =
+                        m_denzuve_seed_tracker
                             .SetVerifiedAnchorAndAncestorSeed(
                                 chain_start.nHeight,
                                 chain_start.GetBlockHash(),
@@ -75,17 +75,17 @@ HeadersSyncState::HeadersSyncState(NodeId id,
                 }
             } else if (next_height <
                        m_consensus_params.randomx_activation_height) {
-                m_taox_seed_tracker.SetVerifiedAnchor(
+                m_denzuve_seed_tracker.SetVerifiedAnchor(
                     chain_start.nHeight,
                     chain_start.GetBlockHash());
 
-                m_taox_seed_context_ready = true;
+                m_denzuve_seed_context_ready = true;
             }
         }
     }
 
-    if (m_taox_seed_context_ready) {
-        m_taox_anchor_seed_tracker = m_taox_seed_tracker;
+    if (m_denzuve_seed_context_ready) {
+        m_denzuve_anchor_seed_tracker = m_denzuve_seed_tracker;
     }
 
     LogDebug(BCLog::NET, "Initial headers sync started with peer=%d: height=%i, max_commitments=%i, min_work=%s\n", m_id, m_current_height, m_max_commitments, m_minimum_required_work.ToString());
@@ -105,10 +105,10 @@ void HeadersSyncState::Finalize()
     m_process_all_remaining_headers = false;
     m_current_height = 0;
 
-    m_taox_seed_tracker.Reset();
-    m_taox_anchor_seed_tracker.Reset();
-    m_taox_redownload_seed_tracker.Reset();
-    m_taox_seed_context_ready = false;
+    m_denzuve_seed_tracker.Reset();
+    m_denzuve_anchor_seed_tracker.Reset();
+    m_denzuve_redownload_seed_tracker.Reset();
+    m_denzuve_seed_context_ready = false;
 
     m_download_state = State::FINAL;
 }
@@ -157,11 +157,11 @@ HeadersSyncState::ProcessingResult HeadersSyncState::ProcessNextHeaders(
             redownload_candidate;
 
         if (m_consensus_params.randomx_activation_height != -1) {
-            if (!m_taox_seed_context_ready) {
+            if (!m_denzuve_seed_context_ready) {
                 ret.success = false;
             } else {
                 redownload_candidate.emplace(
-                    m_taox_redownload_seed_tracker);
+                    m_denzuve_redownload_seed_tracker);
 
                 ret.success =
                     xnuva::consensus_pow::ValidateContextualPoWBatch(
@@ -186,7 +186,7 @@ HeadersSyncState::ProcessingResult HeadersSyncState::ProcessNextHeaders(
         }
 
         if (ret.success && redownload_candidate) {
-            m_taox_redownload_seed_tracker =
+            m_denzuve_redownload_seed_tracker =
                 *redownload_candidate;
         }
 
@@ -228,14 +228,14 @@ bool HeadersSyncState::VerifyIncomingPresyncPoW(
     std::span<const CBlockHeader> headers) const
 {
     if (!IsExpectedPresyncContinuation(headers) ||
-        !m_taox_seed_context_ready ||
+        !m_denzuve_seed_context_ready ||
         m_consensus_params.randomx_activation_height == -1) {
         return false;
     }
 
     // Atomic verification against a copy. Never change this
     // session's seed, commitments, height, or chain work here.
-    auto candidate = m_taox_seed_tracker;
+    auto candidate = m_denzuve_seed_tracker;
 
     return xnuva::consensus_pow::ValidateContextualPoWBatch(
         candidate, headers, m_consensus_params);
@@ -254,7 +254,7 @@ bool HeadersSyncState::VerifyIncomingRedownloadPoW(
     std::span<const CBlockHeader> headers) const
 {
     if (!IsExpectedRedownloadContinuation(headers) ||
-        !m_taox_seed_context_ready ||
+        !m_denzuve_seed_context_ready ||
         m_consensus_params.randomx_activation_height == -1) {
         return false;
     }
@@ -262,7 +262,7 @@ bool HeadersSyncState::VerifyIncomingRedownloadPoW(
     // Verify without advancing the session. The actual
     // REDOWNLOAD processing independently checks PoW,
     // commitments, difficulty transitions and work.
-    auto candidate = m_taox_redownload_seed_tracker;
+    auto candidate = m_denzuve_redownload_seed_tracker;
 
     return xnuva::consensus_pow::ValidateContextualPoWBatch(
         candidate, headers, m_consensus_params);
@@ -298,14 +298,14 @@ bool HeadersSyncState::ValidateAndStoreHeadersCommitments(std::span<const CBlock
         verified_candidate;
 
     if (m_consensus_params.randomx_activation_height != -1) {
-        if (!m_taox_seed_context_ready) {
+        if (!m_denzuve_seed_context_ready) {
             LogDebug(
                 BCLog::NET,
-                "TaoX presync missing authenticated seed context\\n");
+                "Denzuve presync missing authenticated seed context\\n");
             return false;
         }
 
-        verified_candidate.emplace(m_taox_seed_tracker);
+        verified_candidate.emplace(m_denzuve_seed_tracker);
 
         if (!xnuva::consensus_pow::ValidateContextualPoWBatch(
                 *verified_candidate,
@@ -313,7 +313,7 @@ bool HeadersSyncState::ValidateAndStoreHeadersCommitments(std::span<const CBlock
                 m_consensus_params)) {
             LogDebug(
                 BCLog::NET,
-                "TaoX presync rejected contextual PoW batch\\n");
+                "Denzuve presync rejected contextual PoW batch\\n");
             return false;
         }
     }
@@ -327,7 +327,7 @@ bool HeadersSyncState::ValidateAndStoreHeadersCommitments(std::span<const CBlock
     // All contextual PoW and presync checks passed.
     // Commit the verified seed state atomically.
     if (verified_candidate) {
-        m_taox_seed_tracker = *verified_candidate;
+        m_denzuve_seed_tracker = *verified_candidate;
     }
 
     if (m_current_chain_work >= m_minimum_required_work) {
@@ -336,9 +336,9 @@ bool HeadersSyncState::ValidateAndStoreHeadersCommitments(std::span<const CBlock
         m_redownload_buffer_first_prev_hash = m_chain_start.GetBlockHash();
         m_redownload_buffer_last_hash = m_chain_start.GetBlockHash();
         m_redownload_chain_work = m_chain_start.nChainWork;
-        if (m_taox_seed_context_ready) {
-            m_taox_redownload_seed_tracker =
-                m_taox_anchor_seed_tracker;
+        if (m_denzuve_seed_context_ready) {
+            m_denzuve_redownload_seed_tracker =
+                m_denzuve_anchor_seed_tracker;
         }
 
         m_download_state = State::REDOWNLOAD;
