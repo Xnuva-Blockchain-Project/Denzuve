@@ -21,8 +21,8 @@ BOOST_AUTO_TEST_CASE(denzuve_historical_anchor_parameters)
 {
     const auto main = CChainParams::Main();
     const auto regtest = CChainParams::RegTest({});
-    const uint256 anchor{"7e235df054e299f729ef32e136fe0acc198aa792422fd24bc0309ecbc4847c88"};
-    const uint256 work{"00000000000000000000000000000000000000000000000000000001956a8c3d"};
+    constexpr uint256 anchor{"7e235df054e299f729ef32e136fe0acc198aa792422fd24bc0309ecbc4847c88"};
+    constexpr uint256 work{"00000000000000000000000000000000000000000000000000000001956a8c3d"};
     BOOST_CHECK(main->GetConsensus().nMinimumChainWork == work);
     BOOST_CHECK(main->GetConsensus().defaultAssumeValid.IsNull());
     BOOST_CHECK_EQUAL(main->GetConsensus().randomx_activation_height, 6000);
