@@ -68,13 +68,6 @@ static void DisableAllVersionBits(Consensus::Params& consensus)
     }
 }
 
-bool CChainParams::CheckHistoricalAnchor(int height, const uint256& hash) const
-{
-    // Only mainnet is bound to the observed historical height-636 block.
-    return GetChainType() != ChainType::MAIN || height != 636 ||
-           hash == uint256{"7e235df054e299f729ef32e136fe0acc198aa792422fd24bc0309ecbc4847c88"};
-}
-
 class CMainParams final : public CChainParams
 {
 public:
@@ -257,6 +250,13 @@ public:
 };
 
 } // namespace
+
+bool CChainParams::CheckHistoricalAnchor(int height, const uint256& hash) const
+{
+    // Only mainnet is bound to the observed historical height-636 block.
+    return GetChainType() != ChainType::MAIN || height != 636 ||
+           hash == uint256{"7e235df054e299f729ef32e136fe0acc198aa792422fd24bc0309ecbc4847c88"};
+}
 
 std::unique_ptr<const CChainParams> CChainParams::Main()
 {
