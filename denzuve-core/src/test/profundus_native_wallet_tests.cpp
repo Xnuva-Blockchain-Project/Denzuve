@@ -8,6 +8,10 @@
 #include <wallet/crypter.h>
 #include <wallet/wallet.h>
 #include <wallet/context.h>
+#include <wallet/receive.h>
+#include <wallet/test/util.h>
+#include <consensus/consensus.h>
+#include <key_io.h>
 #include <addresstype.h>
 #include <outputtype.h>
 #include <rpc/server.h>
@@ -444,6 +448,157 @@ BOOST_FIXTURE_TEST_CASE(regtest_connected_candidate, DenzuveProtectedWalletSetup
     BOOST_CHECK_EQUAL(snapshot->absent_or_unrelated,2U);
     BOOST_CHECK_EQUAL(ShieldStatus(m_node)["bestblockhash"].get_str(),valid->GetHash().GetHex());
     BOOST_REQUIRE(owner->Lock());
+}
+
+
+ // Exercise the production custody primitives on the already qualified isolated
+ // positive-height deployment. No laboratory sidecar and no real funds.
+struct DenzuveScheduledWalletSetup : TestChain100Setup {
+    DenzuveScheduledWalletSetup()
+        : TestChain100Setup(ChainType::REGTEST,
+            TestOpts{.extra_args={"-acceptnonstdtxn=1"},.quantumshield_activation_boundary_fixture=true}) {}
+};
+BOOST_FIXTURE_TEST_CASE(scheduled_native_custody_receive_restore_spend, DenzuveScheduledWalletSetup)
+{
+    auto& manager=*m_node.chainman;
+    auto& cs=manager.ActiveChainstate();
+    constexpr int activation=COINBASE_MATURITY+1;
+    BOOST_REQUIRE_EQUAL(manager.GetConsensus().quantumshield_activation_height,activation);
+    BOOST_REQUIRE(!manager.m_options.profundus_regtest_enforcement);
+    ::wallet::WalletContext context;
+    context.args=&m_args;
+    context.chain=m_node.chain.get();
+    m_args.ForceSetArg("-keypool","2");
+    const auto original=m_path_root/"qs-native-original";
+    const auto restored=m_path_root/"qs-native-restored";
+    BOOST_REQUIRE(fs::create_directory(original));
+    BOOST_REQUIRE(fs::create_directory(restored));
+    ::wallet::DatabaseOptions db_options;
+    db_options.require_format=::wallet::DatabaseFormat::SQLITE;
+    db_options.require_create=true;
+    db_options.use_unsafe_sync=false;
+    ::wallet::DatabaseStatus status{};
+    bilingual_str error;
+    auto open=[&](const fs::path& dir) {
+        auto db=::wallet::MakeSQLiteDatabase(dir,db_options,status,error);
+        BOOST_REQUIRE(db && status==::wallet::DatabaseStatus::SUCCESS);
+        return db;
+    };
+    auto owner=::wallet::TestCreateWallet(open(original),context,::wallet::WALLET_FLAG_DESCRIPTORS);
+    BOOST_REQUIRE(owner);
+    const SecureString passphrase{"disposable QS native custody password"};
+    const SecureString wrong{"incorrect disposable password"};
+    BOOST_REQUIRE(owner->EncryptWallet(passphrase));
+    BOOST_REQUIRE(owner->Unlock(passphrase));
+    BOOST_CHECK(!profundus::wallet_native::CreateCustodyRecord(manager,*owner));
+    const auto pubkey=coinbaseKey.GetPubKey();
+    const CScript destination=CScript{} << std::vector<unsigned char>(pubkey.begin(),pubkey.end()) << OP_CHECKSIG;
+    const auto activation_block=CreateAndProcessBlock({},destination);
+    owner->BlockUntilSyncedToCurrentChain();
+    {
+        LOCK(cs_main);
+        BOOST_REQUIRE_EQUAL(cs.m_chain.Height(),activation);
+        BOOST_REQUIRE(cs.m_chain.Tip()->GetBlockHash()==activation_block.GetHash());
+    }
+    BOOST_REQUIRE(owner->Lock());
+    BOOST_CHECK(!profundus::wallet_native::CreateCustodyRecord(manager,*owner));
+    BOOST_REQUIRE(owner->Unlock(passphrase));
+    const auto pair=profundus::wallet_native::CreateCustodyRecord(manager,*owner);
+    BOOST_REQUIRE(pair);
+    const auto commitment=pair->commitment;
+    const CTxDestination address=WitnessUnknown(2,std::vector<unsigned char>(commitment.begin(),commitment.end()));
+    const auto encoded=EncodeDestination(address);
+    BOOST_REQUIRE(!encoded.empty());
+    BOOST_REQUIRE(DecodeDestination(encoded)==address);
+    const auto program=GetScriptForDestination(address);
+    {
+        LOCK(owner->cs_wallet);
+        BOOST_CHECK(owner->IsQuantumShieldMine(program));
+        BOOST_CHECK(owner->IsWalletFlagSet(::wallet::WALLET_FLAG_QUANTUMSHIELD));
+    }
+    // Fund only after creating a recoverable native record and backup.
+    const auto backup=fs::PathToString(::wallet::SQLiteDataFile(restored));
+    BOOST_REQUIRE(owner->BackupWallet(backup));
+    const auto cb=m_coinbase_txns.front();
+    const CAmount value=cb->vout[0].nValue-100000;
+    BOOST_REQUIRE(value>100000);
+    const auto funding=CreateValidTransaction({cb},{COutPoint(cb->GetHash(),0)},1,
+        {coinbaseKey},{CTxOut{value,program}},std::nullopt,std::nullopt).first;
+    const COutPoint point(CTransaction(funding).GetHash(),0);
+    const auto funded=CreateAndProcessBlock({funding},destination);
+    owner->BlockUntilSyncedToCurrentChain();
+    {
+        LOCK(cs_main);
+        BOOST_REQUIRE(cs.m_chain.Tip()->GetBlockHash()==funded.GetHash());
+        BOOST_REQUIRE(cs.CoinsTip().HaveCoin(point));
+    }
+    BOOST_CHECK_EQUAL(::wallet::GetBalance(*owner).m_mine_trusted,value);
+    auto snapshot=profundus::wallet_native::InspectCustodyOutputs(manager,*owner,commitment,{point});
+    BOOST_REQUIRE(snapshot);
+    BOOST_CHECK_EQUAL(snapshot->available_verified,value);
+    // Restore the PRE-funding backup: ownership must survive a chain rescan.
+    BOOST_REQUIRE(owner->Lock());
+    ::wallet::TestUnloadWallet(std::move(owner));
+    db_options.require_create=false;
+    db_options.require_existing=true;
+    owner=::wallet::TestLoadWallet(open(restored),context);
+    BOOST_REQUIRE(owner);
+    owner->BlockUntilSyncedToCurrentChain();
+    BOOST_REQUIRE(owner->IsLocked());
+    BOOST_CHECK(!owner->Unlock(wrong));
+    BOOST_CHECK(!profundus::wallet_native::RecoverCustodyRecord(manager,*owner,commitment));
+    BOOST_REQUIRE(owner->Unlock(passphrase));
+    const auto recovered=profundus::wallet_native::RecoverCustodyRecord(manager,*owner,commitment);
+    BOOST_REQUIRE(recovered);
+    BOOST_CHECK(recovered->classical==pair->classical);
+    BOOST_CHECK(recovered->post_quantum==pair->post_quantum);
+    BOOST_CHECK(recovered->commitment==commitment);
+    BOOST_CHECK_EQUAL(::wallet::GetBalance(*owner).m_mine_trusted,value);
+    snapshot=profundus::wallet_native::InspectCustodyOutputs(manager,*owner,commitment,{point});
+    BOOST_REQUIRE(snapshot);
+    BOOST_CHECK_EQUAL(snapshot->available_verified,value);
+    CMutableTransaction spend;
+    spend.version=2;
+    spend.vin.emplace_back(point);
+    spend.vin[0].nSequence=1;
+    constexpr CAmount fee=100000;
+    spend.vout.emplace_back(value-fee,destination);
+    const CTransaction unsigned_tx(spend);
+    const auto approval=profundus::wallet_native::PreviewProtectedSpend(manager,*owner,unsigned_tx,commitment);
+    BOOST_REQUIRE(approval);
+    BOOST_CHECK_EQUAL(approval->fee,fee);
+    BOOST_CHECK(!profundus::wallet_native::SignProtectedSpend(manager,*owner,unsigned_tx,*approval,fee-1));
+    auto altered=spend;
+    altered.vout[0].nValue--;
+    BOOST_CHECK(!profundus::wallet_native::SignProtectedSpend(manager,*owner,CTransaction(altered),*approval,fee+1));
+    BOOST_REQUIRE(owner->Lock());
+    BOOST_CHECK(!profundus::wallet_native::SignProtectedSpend(manager,*owner,unsigned_tx,*approval,fee));
+    BOOST_REQUIRE(owner->Unlock(passphrase));
+    const auto signed_tx=profundus::wallet_native::SignProtectedSpend(manager,*owner,unsigned_tx,*approval,fee);
+    BOOST_REQUIRE(signed_tx);
+    BOOST_REQUIRE_EQUAL(signed_tx->vin[0].scriptWitness.stack.size(),4U);
+    const auto tx=MakeTransactionRef(*signed_tx);
+    {
+        LOCK(cs_main);
+        const auto accepted=manager.ProcessTransaction(tx,false);
+        BOOST_REQUIRE_MESSAGE(accepted.m_result_type==MempoolAcceptResult::ResultType::VALID,accepted.m_state.ToString());
+    }
+    owner->BlockUntilSyncedToCurrentChain();
+    const auto spent=CreateAndProcessBlock({*signed_tx},destination);
+    owner->BlockUntilSyncedToCurrentChain();
+    {
+        LOCK(cs_main);
+        BOOST_REQUIRE(cs.m_chain.Tip()->GetBlockHash()==spent.GetHash());
+        BOOST_CHECK(!cs.CoinsTip().HaveCoin(point));
+        BOOST_CHECK(cs.CoinsTip().HaveCoin(COutPoint(tx->GetHash(),0)));
+    }
+    BOOST_CHECK_EQUAL(::wallet::GetBalance(*owner).m_mine_trusted,0);
+    snapshot=profundus::wallet_native::InspectCustodyOutputs(manager,*owner,commitment,{point});
+    BOOST_REQUIRE(snapshot);
+    BOOST_CHECK_EQUAL(snapshot->available_verified,0);
+    BOOST_CHECK_EQUAL(snapshot->absent_or_unrelated,1U);
+    BOOST_REQUIRE(owner->Lock());
+    ::wallet::TestUnloadWallet(std::move(owner));
 }
 
 BOOST_AUTO_TEST_SUITE_END()
