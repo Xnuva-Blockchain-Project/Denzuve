@@ -140,7 +140,7 @@ public:
         // TAO consensus identity, and are release-gated pending wallet review.
         base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0x88, 0xB2, 0x1E};
         base58Prefixes[EXT_SECRET_KEY] = {0x04, 0x88, 0xAD, 0xE4};
-        bech32_hrp = "tao-disabled";
+        bech32_hrp = "dzuv"; // Candidate Quantum Shield v2 address namespace.
 
         fDefaultConsistencyChecks = false;
         m_is_mockable_chain = false;
@@ -236,7 +236,7 @@ public:
         base58Prefixes[SECRET_KEY] = {239};
         base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0x35, 0x87, 0xCF};
         base58Prefixes[EXT_SECRET_KEY] = {0x04, 0x35, 0x83, 0x94};
-        bech32_hrp = "taoxrt";
+        bech32_hrp = "dzuvrt"; // Isolated regtest namespace.
 
         fDefaultConsistencyChecks = true;
         m_is_mockable_chain = true;

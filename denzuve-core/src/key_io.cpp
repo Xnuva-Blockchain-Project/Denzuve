@@ -16,9 +16,6 @@
 #include <cassert>
 #include <cstring>
 
-/// Maximum witness length for Bech32 addresses.
-static constexpr std::size_t BECH32_WITNESS_PROG_MAX_LEN = 40;
-
 namespace {
 class DestinationEncoder
 {
@@ -68,10 +65,14 @@ public:
 
     std::string operator()(const WitnessUnknown& id) const
     {
-        // TAO Revival predates SegWit/Bech32/Taproot. Do not create a new
-        // address family during the mechanical migration.
-        (void)id;
-        return {};
+        // Only the explicitly scheduled Quantum Shield v2 commitment format.
+        // Encoding is network-specific syntax, not proof of activation or ownership.
+        const auto& program = id.GetWitnessProgram();
+        if (id.GetWitnessVersion() != 2 || program.size() != 32) return {};
+        std::vector<unsigned char> data{2};
+        ConvertBits<8, 5, true>([&](unsigned char x) { data.push_back(x); },
+                                program.begin(), program.end());
+        return bech32::Encode(bech32::Encoding::BECH32M, m_params.Bech32HRP(), data);
     }
 
     std::string operator()(const CNoDestination& no) const { return {}; }
@@ -124,86 +125,22 @@ CTxDestination DecodeDestination(const std::string& str, const CChainParams& par
         return CNoDestination();
     }
 
-    // TAO Revival supports Base58 destinations only. Do not reinterpret any
-    // Bech32/Bech32m string as a TAO address in this migration.
-    if (is_bech32) {
-        error_str = "TAO Revival does not support Bech32 or Bech32m destinations.";
-        return CNoDestination();
-    }
-
+    // Only the exact v2 / 32-byte Bech32m Quantum Shield format is supported.
+    // No generic witness, v0, Taproot or anchor address enablement.
     data.clear();
     const auto dec = bech32::Decode(str);
-    if (dec.encoding == bech32::Encoding::BECH32 || dec.encoding == bech32::Encoding::BECH32M) {
-        if (dec.data.empty()) {
-            error_str = "Empty Bech32 data section";
+    if (dec.encoding != bech32::Encoding::INVALID) {
+        if (dec.encoding != bech32::Encoding::BECH32M ||
+            dec.hrp != params.Bech32HRP() || dec.data.empty() || dec.data[0] != 2) {
+            error_str = "Unsupported Denzuve protected address encoding";
             return CNoDestination();
         }
-        // Bech32 decoding
-        if (dec.hrp != params.Bech32HRP()) {
-            error_str = strprintf("Invalid or unsupported prefix for Segwit (Bech32) address (expected %s, got %s).", params.Bech32HRP(), dec.hrp);
+        if (!ConvertBits<5, 8, false>([&](unsigned char x) { data.push_back(x); },
+                                     dec.data.begin() + 1, dec.data.end()) || data.size() != 32) {
+            error_str = "Invalid Denzuve protected address commitment";
             return CNoDestination();
         }
-        int version = dec.data[0]; // The first 5 bit symbol is the witness version (0-16)
-        if (version == 0 && dec.encoding != bech32::Encoding::BECH32) {
-            error_str = "Version 0 witness address must use Bech32 checksum";
-            return CNoDestination();
-        }
-        if (version != 0 && dec.encoding != bech32::Encoding::BECH32M) {
-            error_str = "Version 1+ witness address must use Bech32m checksum";
-            return CNoDestination();
-        }
-        // The rest of the symbols are converted witness program bytes.
-        data.reserve(((dec.data.size() - 1) * 5) / 8);
-        if (ConvertBits<5, 8, false>([&](unsigned char c) { data.push_back(c); }, dec.data.begin() + 1, dec.data.end())) {
-
-            std::string_view byte_str{data.size() == 1 ? "byte" : "bytes"};
-
-            if (version == 0) {
-                {
-                    WitnessV0KeyHash keyid;
-                    if (data.size() == keyid.size()) {
-                        std::copy(data.begin(), data.end(), keyid.begin());
-                        return keyid;
-                    }
-                }
-                {
-                    WitnessV0ScriptHash scriptid;
-                    if (data.size() == scriptid.size()) {
-                        std::copy(data.begin(), data.end(), scriptid.begin());
-                        return scriptid;
-                    }
-                }
-
-                error_str = strprintf("Invalid Bech32 v0 address program size (%d %s), per BIP141", data.size(), byte_str);
-                return CNoDestination();
-            }
-
-            if (version == 1 && data.size() == WITNESS_V1_TAPROOT_SIZE) {
-                static_assert(WITNESS_V1_TAPROOT_SIZE == WitnessV1Taproot::size());
-                WitnessV1Taproot tap;
-                std::copy(data.begin(), data.end(), tap.begin());
-                return tap;
-            }
-
-            if (CScript::IsPayToAnchor(version, data)) {
-                return PayToAnchor();
-            }
-
-            if (version > 16) {
-                error_str = "Invalid Bech32 address witness version";
-                return CNoDestination();
-            }
-
-            if (data.size() < 2 || data.size() > BECH32_WITNESS_PROG_MAX_LEN) {
-                error_str = strprintf("Invalid Bech32 address program size (%d %s)", data.size(), byte_str);
-                return CNoDestination();
-            }
-
-            return WitnessUnknown{version, data};
-        } else {
-            error_str = strprintf("Invalid padding in Bech32 data section");
-            return CNoDestination();
-        }
+        return WitnessUnknown{2, data};
     }
 
     // Perform Bech32 error location

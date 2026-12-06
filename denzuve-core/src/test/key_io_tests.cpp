@@ -5,6 +5,7 @@
 #include <test/data/key_io_invalid.json.h>
 #include <test/data/key_io_valid.json.h>
 
+#include <bech32.h>
 #include <key.h>
 #include <key_io.h>
 #include <script/script.h>
@@ -294,6 +295,40 @@ BOOST_AUTO_TEST_CASE(denzuve_native_witness_rejection)
     BOOST_CHECK(!IsValidDestination(DecodeDestination("TAOXRT1ZQYPQXPQ9QCRSSZG2PVXQ6RS0ZQG3YYC5Z5TPWXQERGD3C8G7RUSQFAYHLY")));
     BOOST_CHECK(!DecodeSecret("taoxrt1zqypqxpq9qcrsszg2pvxq6rs0zqg3yyc5z5tpwxqergd3c8g7rusqfayhly").IsValid());
     SelectParams(ChainType::MAIN);
+}
+
+BOOST_AUTO_TEST_CASE(denzuve_quantumshield_address_codec)
+{
+    const std::vector<unsigned char> program(32, 0x42);
+    const CTxDestination dest=WitnessUnknown(2,program);
+    std::string main_address, reg_address;
+    for (const auto chain : {ChainType::MAIN, ChainType::REGTEST}) {
+        SelectParams(chain);
+        const std::string hrp=chain==ChainType::MAIN ? "dzuv" : "dzuvrt";
+        const auto address=EncodeDestination(dest);
+        BOOST_REQUIRE(!address.empty());
+        BOOST_CHECK(address.starts_with(hrp+"1"));
+        BOOST_CHECK(DecodeDestination(address)==dest);
+        BOOST_CHECK(!DecodeSecret(address).IsValid());
+        BOOST_CHECK(GetScriptForDestination(DecodeDestination(address))==GetScriptForDestination(dest));
+        auto malformed=address;
+        malformed.back()=malformed.back()=='q'?'p':'q';
+        BOOST_CHECK(!IsValidDestinationString(malformed));
+        for (const unsigned version : {0U,1U,2U,3U,16U}) {
+            for (const unsigned size : {20U,31U,32U,33U}) {
+                std::vector<unsigned char> bytes(size,0x42), data{static_cast<unsigned char>(version)};
+                ConvertBits<8,5,true>([&](unsigned char b){data.push_back(b);},bytes.begin(),bytes.end());
+                const auto candidate=bech32::Encode(bech32::Encoding::BECH32M,hrp,data);
+                BOOST_CHECK_EQUAL(IsValidDestinationString(candidate),version==2 && size==32);
+                BOOST_CHECK(!IsValidDestinationString(bech32::Encode(bech32::Encoding::BECH32,hrp,data)));
+            }
+        }
+        if (chain==ChainType::MAIN) main_address=address;
+        else reg_address=address;
+    }
+    BOOST_CHECK(!IsValidDestinationString(main_address));
+    SelectParams(ChainType::MAIN);
+    BOOST_CHECK(!IsValidDestinationString(reg_address));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

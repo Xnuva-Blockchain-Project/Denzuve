@@ -817,6 +817,19 @@ bool MemPoolAccept::PreChecks(ATMPArgs& args, Workspace& ws)
     if (tx.IsCoinBase())
         return state.Invalid(TxValidationResult::TX_CONSENSUS, "coinbase");
 
+    // The address codec is height-independent for wallet persistence, but
+    // normal relay must not encourage funding unprotected v2 outputs.
+    // Preserve the existing disposable fixture and all historical block rules.
+    const auto& qs_consensus=m_active_chainstate.m_chainman.GetConsensus();
+    if (qs_consensus.quantumshield_activation_height != std::numeric_limits<int>::max() &&
+        !qs_consensus.QuantumShieldActiveAt(m_active_chainstate.m_chain.Height()) &&
+        std::any_of(tx.vout.begin(),tx.vout.end(),[](const CTxOut& output) {
+            const auto& script=output.scriptPubKey;
+            return script.size()==34 && script[0]==OP_2 && script[1]==32;
+        })) {
+        return state.Invalid(TxValidationResult::TX_MEMPOOL_POLICY,"quantumshield-receive-before-activation");
+    }
+
     // Rather not work on nonstandard transactions (unless -testnet/-regtest)
     std::string reason;
     if (m_pool.m_opts.require_standard && !IsStandardTx(tx, m_pool.m_opts.max_datacarrier_bytes, m_pool.m_opts.permit_bare_multisig, m_pool.m_opts.dust_relay_feerate, reason)) {
