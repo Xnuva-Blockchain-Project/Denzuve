@@ -87,7 +87,7 @@ class Node:
             f"-port={self.p2pport}", f"-bind=127.0.0.1:{self.p2pport}",
             "-listen=1","-listenonion=0","-connect=0","-dnsseed=0","-fixedseeds=0",
             "-acceptnonstdtxn=0","-addresstype=legacy","-changetype=legacy",
-            "-keypool=3","-fallbackfee=0.001","-maxconnections=8"],
+            "-keypool=3","-fallbackfee=0.001","-maxconnections=32","-debug=net"],
             stdout=self.output, stderr=subprocess.STDOUT)
         def ready():
             if self.proc.poll() is not None:
@@ -131,8 +131,17 @@ def reject(fn, message, contains=None):
 
 def connect(a,b):
     a.rpc("addnode",f"127.0.0.1:{b.p2pport}","onetry")
-    eventually(lambda:a.rpc("getconnectioncount")>=1 and b.rpc("getconnectioncount")>=1,
-               "loopback P2P connection failed")
+    # Eight automatic connection slots leave no inbound capacity: the native
+    # connman reserves eight full-relay slots, two block-relay slots and a feeler.
+    # Require completed protocol handshakes rather than transient TCP sockets.
+    def handshakes_complete():
+        peers_a, peers_b = a.rpc("getpeerinfo"), b.rpc("getpeerinfo")
+        return all(any(p.get("version",0)>0 and p.get("subver") and
+                       p.get("bytesrecv_per_msg",{}).get("pong",0)>0
+                       for p in peers) for peers in (peers_a,peers_b))
+    a.rpc("ping"); b.rpc("ping")
+    eventually(handshakes_complete,"loopback P2P handshake failed")
+    print("PASS: two loopback P2P protocol handshakes",flush=True)
 
 def sync(a,b):
     eventually(lambda:a.tip()==b.tip(),"nodes did not converge")
