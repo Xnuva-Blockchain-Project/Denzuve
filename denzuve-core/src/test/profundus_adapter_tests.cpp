@@ -331,4 +331,145 @@ BOOST_FIXTURE_TEST_CASE(production_predicate_activation_boundary, DenzuveQuantum
     }
 }
 
+
+ // Native security delta: use mainnet-equivalent standard relay policy and the
+ // real block budget, rather than the permissive laboratory fixture.
+struct DenzuveScheduledSecuritySetup : TestChain100Setup {
+    DenzuveScheduledSecuritySetup()
+        : TestChain100Setup(ChainType::REGTEST,
+            TestOpts{.extra_args={"-acceptnonstdtxn=0"},.quantumshield_activation_boundary_fixture=true}) {}
+};
+BOOST_FIXTURE_TEST_CASE(scheduled_security_relay_and_block_budget, DenzuveScheduledSecuritySetup)
+{
+    using namespace profundus;
+    auto& manager=*m_node.chainman;
+    auto& cs=manager.ActiveChainstate();
+    constexpr auto limit=Consensus::Params::QUANTUMSHIELD_PROTECTED_INPUT_LIMIT;
+    static_assert(limit==32);
+    BOOST_REQUIRE(m_node.mempool->m_opts.require_standard);
+    BOOST_REQUIRE(!manager.m_options.profundus_regtest_enforcement);
+    struct Secret {
+        std::array<std::uint8_t,32> bytes{};
+        ~Secret(){OPENSSL_cleanse(bytes.data(),bytes.size());}
+    } secret;
+    BOOST_REQUIRE(RAND_priv_bytes(secret.bytes.data(),32)==1);
+    const auto genesis=manager.GetConsensus().hashGenesisBlock;
+    tx::Digest chain{};
+    std::copy(genesis.begin(),genesis.end(),chain.begin());
+    const auto pair=profundus::wallet::generate(chain,secret.bytes);
+    BOOST_REQUIRE(pair);
+    std::array<std::uint8_t,34> program_bytes{};
+    program_bytes[0]=0x52; program_bytes[1]=32;
+    std::copy(pair->public_pair.commitment.begin(),pair->public_pair.commitment.end(),program_bytes.begin()+2);
+    const CScript program(program_bytes.begin(),program_bytes.end());
+    const auto pubkey=coinbaseKey.GetPubKey();
+    const CScript destination=CScript{} << std::vector<unsigned char>(pubkey.begin(),pubkey.end()) << OP_CHECKSIG;
+    const auto cb=m_coinbase_txns.front();
+    constexpr CAmount fee=100000;
+    const CAmount value=(cb->vout[0].nValue-fee)/static_cast<CAmount>(limit+1);
+    BOOST_REQUIRE(value>fee);
+    const std::vector<CTxOut> recipients(limit+1,CTxOut{value,program});
+    const auto funding=CreateValidTransaction({cb},{COutPoint(cb->GetHash(),0)},1,
+        {coinbaseKey},recipients,std::nullopt,std::nullopt).first;
+    const auto funding_tx=MakeTransactionRef(funding);
+    {
+        LOCK(cs_main);
+        BOOST_REQUIRE(!manager.GetConsensus().QuantumShieldActiveAt(cs.m_chain.Height()));
+        const auto premature=manager.ProcessTransaction(funding_tx,false);
+        BOOST_REQUIRE(premature.m_state.IsInvalid());
+        BOOST_CHECK_EQUAL(premature.m_state.GetRejectReason(),"quantumshield-receive-before-activation");
+        BOOST_CHECK(!m_node.mempool->exists(funding_tx->GetHash()));
+    }
+    const auto activation_block=CreateAndProcessBlock({},destination);
+    {
+        LOCK(cs_main);
+        BOOST_REQUIRE(cs.m_chain.Tip()->GetBlockHash()==activation_block.GetHash());
+        BOOST_REQUIRE(manager.GetConsensus().QuantumShieldActiveAt(cs.m_chain.Height()));
+        const auto admitted=manager.ProcessTransaction(funding_tx,false);
+        BOOST_REQUIRE_MESSAGE(admitted.m_result_type==MempoolAcceptResult::ResultType::VALID,admitted.m_state.ToString());
+    }
+    const auto funded=CreateAndProcessBlock({funding},destination);
+    {
+        LOCK(cs_main);
+        BOOST_REQUIRE(cs.m_chain.Tip()->GetBlockHash()==funded.GetHash());
+    }
+    const auto hash=funding_tx->GetHash();
+    tx::Digest raw{};
+    const auto hash256=hash.ToUint256();
+    std::copy(hash256.begin(),hash256.end(),raw.begin());
+    std::vector<CMutableTransaction> spends;
+    spends.reserve(limit+1);
+    for (unsigned i=0;i<limit+1;++i) {
+        CMutableTransaction spend;
+        spend.version=2;
+        spend.vin.emplace_back(COutPoint(hash,i));
+        spend.vin[0].nSequence=1;
+        spend.vout.emplace_back(value-fee,destination);
+        const std::array inputs{tx::Prevout{raw,i,static_cast<std::uint64_t>(value),program_bytes,1}};
+        const std::array outputs{tx::Output{static_cast<std::uint64_t>(value-fee),
+            tx::Bytes(destination.data(),destination.size())}};
+        tx::Digest digest{},bound{};
+        BOOST_REQUIRE(tx::transaction_commitment(chain,2,inputs,outputs,0,digest)==tx::Result::ok);
+        BOOST_REQUIRE(tx::spending_commitment(digest,0,1,bound)==tx::Result::ok);
+        const auto witness=profundus::wallet::sign_candidate(chain,pair->public_pair.commitment,
+            bound,secret.bytes,pair->encrypted);
+        BOOST_REQUIRE(witness);
+        const auto parsed=tx::parse_witness(*witness);
+        BOOST_REQUIRE(parsed);
+        for(const auto item:{parsed->classical_key,parsed->pq_key,parsed->classical_signature,parsed->pq_signature})
+            spend.vin[0].scriptWitness.stack.emplace_back(item.begin(),item.end());
+        spends.push_back(std::move(spend));
+    }
+    {
+        LOCK(cs_main);
+        // Each authorization component is mandatory; a corrected witness
+        // with the same txid must still be admitted afterwards.
+        for (unsigned item=0;item<4;++item) {
+            auto invalid=spends.front();
+            invalid.vin[0].scriptWitness.stack[item][0]^=1;
+            const auto rejected=manager.ProcessTransaction(MakeTransactionRef(invalid),false);
+            BOOST_REQUIRE_MESSAGE(rejected.m_state.IsInvalid(),rejected.m_state.ToString());
+            BOOST_CHECK(!m_node.mempool->exists(MakeTransactionRef(spends.front())->GetHash()));
+        }
+        auto stripped=spends.front();
+        stripped.vin[0].scriptWitness.stack.pop_back();
+        BOOST_CHECK(manager.ProcessTransaction(MakeTransactionRef(stripped),false).m_state.IsInvalid());
+        auto replay=spends.front();
+        replay.vin[0].prevout.n=1;
+        BOOST_CHECK(manager.ProcessTransaction(MakeTransactionRef(replay),false).m_state.IsInvalid());
+        for (const auto& spend:spends) {
+            const auto admitted=manager.ProcessTransaction(MakeTransactionRef(spend),false);
+            BOOST_REQUIRE_MESSAGE(admitted.m_result_type==MempoolAcceptResult::ResultType::VALID,admitted.m_state.ToString());
+        }
+        BOOST_REQUIRE_EQUAL(m_node.mempool->size(),limit+1);
+    }
+    // Real miner selection must honour the cumulative block budget.
+    node::BlockAssembler::Options options;
+    options.coinbase_output_script=destination;
+    options.include_dummy_extranonce=true;
+    const auto tpl=node::BlockAssembler(cs,m_node.mempool.get(),options).CreateNewBlock();
+    BOOST_REQUIRE(tpl);
+    BOOST_REQUIRE_EQUAL(tpl->block.vtx.size(),limit+1); // 32 spends plus coinbase
+    // Construct a competing over-budget block from individually valid spends.
+    const auto over=std::make_shared<const CBlock>(CreateBlock(spends,destination,cs));
+    (void)manager.ProcessNewBlock(over,true,true,nullptr);
+    {
+        LOCK(cs_main);
+        BOOST_REQUIRE(cs.m_chain.Tip()->GetBlockHash()==funded.GetHash());
+        const auto* index=manager.m_blockman.LookupBlockIndex(over->GetHash());
+        BOOST_REQUIRE(index);
+        BOOST_CHECK((index->nStatus & BLOCK_FAILED_VALID)!=0);
+        for (unsigned i=0;i<limit+1;++i) BOOST_CHECK(cs.CoinsTip().HaveCoin(COutPoint(hash,i)));
+    }
+    spends.pop_back();
+    const auto at_limit=CreateAndProcessBlock(spends,destination);
+    {
+        LOCK(cs_main);
+        BOOST_REQUIRE(cs.m_chain.Tip()->GetBlockHash()==at_limit.GetHash());
+        for (unsigned i=0;i<limit;++i) BOOST_CHECK(!cs.CoinsTip().HaveCoin(COutPoint(hash,i)));
+        BOOST_CHECK(cs.CoinsTip().HaveCoin(COutPoint(hash,limit)));
+        BOOST_CHECK_EQUAL(m_node.mempool->size(),1U);
+    }
+}
+
 BOOST_AUTO_TEST_SUITE_END()
