@@ -1,4 +1,4 @@
-name: Denzuve Quantum Shield native security delta
+name: Denzuve Quantum Shield sanitizer and fuzz security delta
 on:
   push:
     branches: [qualification/quantumshield-production-boundary-20261205]
@@ -15,12 +15,12 @@ jobs:
   consolidated:
     runs-on: ubuntu-24.04
     container: debian:trixie
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - name: Install existing qualification toolchain
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake ninja-build pkgconf python3 libevent-dev libboost-dev libsqlite3-dev libssl-dev openssl qt6-base-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools libgl-dev libqrencode-dev
+          apt-get install -y --no-install-recommends ca-certificates git build-essential clang libclang-rt-dev cmake ninja-build pkgconf python3 libevent-dev libboost-dev libsqlite3-dev libssl-dev openssl qt6-base-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools libgl-dev libqrencode-dev
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
@@ -34,12 +34,61 @@ jobs:
           cmake -P programme/qualification/denzuve-profundus/identity_contract.cmake
       - name: Configure full required native feature set
         run: |
-          cmake -G Ninja -S denzuve-core -B /tmp/profundus-delta -DCMAKE_BUILD_TYPE=Release -DXNUVA_ENABLE_RANDOMX=ON -DDENZUVE_NATIVE_CPU_MINING=ON -DDENZUVE_ENABLE_QUANTUMSHIELD=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_BITCOIN_BIN=ON -DBUILD_DAEMON=ON -DBUILD_CLI=ON -DBUILD_TX=ON -DBUILD_UTIL=ON -DBUILD_WALLET_TOOL=ON -DBUILD_GUI=ON -DBUILD_GUI_TESTS=ON -DXNUVA_SHARED_LOCALISATION=ON -DXNUVA_LEGACY_ARCHIVE_NAMES=OFF -DINSTALL_MAN=OFF -DWITH_CCACHE=OFF
+          cmake -G Ninja -S denzuve-core -B /tmp/profundus-delta -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DSANITIZERS=address,undefined -DXNUVA_ENABLE_RANDOMX=ON -DDENZUVE_NATIVE_CPU_MINING=ON -DDENZUVE_ENABLE_QUANTUMSHIELD=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_BITCOIN_BIN=ON -DBUILD_DAEMON=ON -DBUILD_CLI=ON -DBUILD_TX=ON -DBUILD_UTIL=ON -DBUILD_WALLET_TOOL=ON -DBUILD_GUI=ON -DBUILD_GUI_TESTS=ON -DXNUVA_SHARED_LOCALISATION=ON -DXNUVA_LEGACY_ARCHIVE_NAMES=OFF -DINSTALL_MAN=OFF -DWITH_CCACHE=OFF
       - name: Fail fast on feature configuration and exact module pins
         run: python3 -B programme/qualification/denzuve-profundus/production_preflight.py /tmp/profundus-delta
       - name: Build native regression executable
         run: cmake --build /tmp/profundus-delta --parallel 2 --target test_bitcoin
-      - name: Execute new native security regression only
+      - name: Execute native security and custody under ASan and UBSan
+        env:
+          ASAN_OPTIONS: 'detect_leaks=1:halt_on_error=1'
+          UBSAN_OPTIONS: 'halt_on_error=1:print_stacktrace=1'
         run: |
           /tmp/profundus-delta/bin/test_bitcoin --run_test=profundus_adapter_tests/scheduled_security_relay_and_block_budget --catch_system_error=no --log_level=test_suite --report_level=detailed
-          echo 'Native scheduled security delta only; independent review, fuzz/sanitizer and mainnet evidence remain separate.'
+          /tmp/profundus-delta/bin/test_bitcoin --run_test=profundus_native_wallet_tests/scheduled_native_custody_receive_restore_spend --catch_system_error=no --log_level=test_suite --report_level=detailed
+          echo 'Native ASan/UBSan qualification only; no independent approval or mainnet evidence.'
+  shared-fuzz:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 30
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git clang libclang-rt-dev build-essential cmake ninja-build libssl-dev pkgconf python3
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Resolve and verify exact production crypto module pin
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          pin="$(sed -n 's/^set(XNUVA_QUANTUMSHIELD_REFERENCE_REVISION "\([0-9a-f]*\)")$/\1/p' denzuve-core/cmake/XnuvaModulePins.cmake)"
+          test "$pin" = ce208f007423e7e5b3361796c6b9f96e65bb29df
+          git clone --no-checkout https://github.com/Xnuva-Blockchain-Project/Aurzola.git /tmp/qs-reference
+          git -C /tmp/qs-reference checkout --detach "$pin"
+          test "$(git -C /tmp/qs-reference rev-parse HEAD)" = "$pin"
+          pkgconf --atleast-version=3.5 openssl
+          clang++ --version
+          pkgconf --modversion openssl
+      - name: Compile exact shared sources with sanitizer and coverage instrumentation
+        run: |
+          cmake -G Ninja -S programme/qualification/denzuve-quantumshield/fuzz -B /tmp/qs-fuzz -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DQS_SOURCE=/tmp/qs-reference -DSECP_SOURCE="$GITHUB_WORKSPACE/denzuve-core/src/secp256k1"
+          cmake --build /tmp/qs-fuzz --parallel 2
+      - name: Execute bounded coverage-guided fuzz campaign
+        env:
+          ASAN_OPTIONS: 'detect_leaks=1:halt_on_error=1'
+          UBSAN_OPTIONS: 'halt_on_error=1:print_stacktrace=1'
+        run: |
+          mkdir -p /tmp/qs-corpus /tmp/qs-crashes
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('/tmp/qs-corpus')
+          canonical=bytes([4,32])+bytes(32)+bytes([253,160,7])+bytes(1952)+bytes([64])+bytes(64)+bytes([253,237,12])+bytes(3309)
+          assert len(canonical)==5366
+          (p/'canonical').write_bytes(bytes([0])+canonical)
+          for mode in range(4):
+              (p/f'mode-{mode}').write_bytes(bytes([mode,0,0,0,0,0,0,0,0]))
+          PY
+          /tmp/qs-fuzz/qs_fuzz /tmp/qs-corpus -seed=20261206 -runs=50000 -max_len=12000 -timeout=20 -rss_limit_mb=2048 -artifact_prefix=/tmp/qs-crashes/
+          echo 'Bounded fuzz campaign complete; not a proof of exhaustive security.'
+
