@@ -87,7 +87,7 @@ class Node:
             f"-port={self.p2pport}", f"-bind=127.0.0.1:{self.p2pport}",
             "-listen=1","-listenonion=0","-connect=0","-dnsseed=0","-fixedseeds=0",
             "-acceptnonstdtxn=0","-addresstype=legacy","-changetype=legacy",
-            "-keypool=3","-fallbackfee=0.001","-maxconnections=32","-debug=net"],
+            "-keypool=3","-fallbackfee=0.001","-maxconnections=32","-debug=net","-privatebroadcast=0"],
             stdout=self.output, stderr=subprocess.STDOUT)
         def ready():
             if self.proc.poll() is not None:
@@ -232,7 +232,16 @@ def run(a,b):
     b.rpc("setnetworkactive",True); connect(a,b); sync(a,b)
     require(a.tip()==fork,"longer fork did not win")
     eventually(lambda:txid in a.rpc("getrawmempool"),"valid spend not re-admitted after reorg")
-    eventually(lambda:txid in b.rpc("getrawmempool"),"reorg spend did not propagate")
+    # Native reorg admission restores local mempool state, not an immediate
+    # broadcast guarantee. Wallet periodic rebroadcast is intentionally delayed.
+    # Require the exact original witness to survive reorg, and exercise the
+    # supported explicit rebroadcast path on A (never inject it into B).
+    recovered=a.rpc("getrawtransaction",txid)
+    require(recovered==raw,"reorg changed the original protected witness")
+    require(a.rpc("sendrawtransaction",recovered)==txid,"explicit rebroadcast failed")
+    eventually(lambda:txid in b.rpc("getrawmempool"),"reorg spend did not propagate after explicit rebroadcast")
+    require(b.rpc("getrawtransaction",txid)==raw,"peer received a different protected witness")
+    print("PASS: reorg mempool recovery and exact protected witness P2P rebroadcast",flush=True)
     final=a.mine(1,mine_addr); sync(a,b)
     require(a.tip()==final and b.tip()==final,"reconfirmed spend did not converge")
     for node,name in ((a,"restored"),(b,"owner")):
