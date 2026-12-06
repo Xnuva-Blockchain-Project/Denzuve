@@ -1257,8 +1257,7 @@ bool MemPoolAccept::ConsensusScriptChecks(const ATMPArgs& args, Workspace& ws)
     // Admission at the block immediately preceding a future forward-only
     // SegWit deployment must already use the incoming block's witness rules.
     const auto& manager = m_active_chainstate.m_chainman;
-    if (manager.GetParams().GetChainType() == ChainType::MAIN &&
-        manager.GetConsensus().SegwitHeight > 0 &&
+    if (manager.GetConsensus().SegwitHeight > 0 &&
         DeploymentEnabled(manager.GetConsensus(), Consensus::DEPLOYMENT_SEGWIT) &&
         DeploymentActiveAfter(m_active_chainstate.m_chain.Tip(), manager, Consensus::DEPLOYMENT_SEGWIT)) {
         currentBlockScriptVerifyFlags |= SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_NULLDUMMY;
@@ -2330,10 +2329,10 @@ script_verify_flags GetBlockScriptFlags(const CBlockIndex& block_index, const Ch
     // Revival did not historically activate DERSIG/BIP66, CLTV/BIP65,
     // CSV, SegWit or Taproot. A future positive SegWit deployment height
     // enables only the witness rules from that height, never on history.
-    // The currently disabled mainnet SegwitHeight remains unchanged.
+    // A positive configured deployment height selects the same rules on
+    // mainnet and isolated scheduled regtest; ordinary regtest remains disabled.
     const auto& consensus = chainman.GetConsensus();
-    if (chainman.GetParams().GetChainType() == ChainType::MAIN &&
-        consensus.SegwitHeight > 0 &&
+    if (consensus.SegwitHeight > 0 &&
         DeploymentEnabled(consensus, Consensus::DEPLOYMENT_SEGWIT) &&
         DeploymentActiveAt(block_index, chainman, Consensus::DEPLOYMENT_SEGWIT)) {
         return SCRIPT_VERIFY_P2SH | SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_NULLDUMMY;

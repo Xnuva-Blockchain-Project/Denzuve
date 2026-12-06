@@ -203,7 +203,7 @@ BOOST_FIXTURE_TEST_CASE(connected_protected_candidate, DenzuveProtectedSetup)
 
 // This test uses a private in-memory chain with the production height
 // predicate, without enabling the separate disposable enforcement switch.
-// SegWit is already active to isolate the Quantum Shield boundary.
+// SegWit and Quantum Shield activate together, matching the mainnet schedule.
 struct DenzuveQuantumShieldBoundarySetup : TestChain100Setup {
     DenzuveQuantumShieldBoundarySetup()
         : TestChain100Setup(ChainType::REGTEST,
@@ -221,8 +221,8 @@ BOOST_FIXTURE_TEST_CASE(production_predicate_activation_boundary, DenzuveQuantum
     BOOST_REQUIRE(RAND_priv_bytes(secret.bytes.data(),32)==1);
     const auto genesis=manager.GetConsensus().hashGenesisBlock;
     BOOST_REQUIRE_EQUAL(genesis.GetHex(),"3feecd2d848a559f804e7738b06cff4b9cfa64e274756854c2983918a89af1ec");
-    BOOST_REQUIRE_EQUAL(manager.GetConsensus().SegwitHeight,0);
     constexpr int activation_height = COINBASE_MATURITY + 1;
+    BOOST_REQUIRE_EQUAL(manager.GetConsensus().SegwitHeight,activation_height);
     BOOST_REQUIRE_EQUAL(manager.GetConsensus().quantumshield_activation_height,activation_height);
     BOOST_REQUIRE(!manager.m_options.profundus_regtest_enforcement);
     {
@@ -230,6 +230,7 @@ BOOST_FIXTURE_TEST_CASE(production_predicate_activation_boundary, DenzuveQuantum
         BOOST_REQUIRE_EQUAL(cs.m_chain.Height(),activation_height-1);
         BOOST_CHECK(!manager.GetConsensus().QuantumShieldActiveAt(cs.m_chain.Height()));
         BOOST_CHECK(manager.GetConsensus().QuantumShieldActiveAt(cs.m_chain.Height()+1));
+        BOOST_CHECK(!(GetBlockScriptFlags(*cs.m_chain.Tip(),manager) & SCRIPT_VERIFY_WITNESS));
     }
     tx::Digest chain{};
     std::copy(genesis.begin(),genesis.end(),chain.begin());
@@ -254,6 +255,7 @@ BOOST_FIXTURE_TEST_CASE(production_predicate_activation_boundary, DenzuveQuantum
         BOOST_REQUIRE(cs.CoinsTip().HaveCoin(point));
         BOOST_REQUIRE_EQUAL(cs.m_chain.Height(),activation_height);
         BOOST_REQUIRE(manager.GetConsensus().QuantumShieldActiveAt(cs.m_chain.Height()));
+        BOOST_CHECK(GetBlockScriptFlags(*cs.m_chain.Tip(),manager) & SCRIPT_VERIFY_WITNESS);
     }
     CMutableTransaction spend;
     spend.version=2;
@@ -323,6 +325,7 @@ BOOST_FIXTURE_TEST_CASE(production_predicate_activation_boundary, DenzuveQuantum
         LOCK(cs_main);
         BOOST_REQUIRE_EQUAL(cs.m_chain.Height(),activation_height-1);
         BOOST_CHECK(!manager.GetConsensus().QuantumShieldActiveAt(cs.m_chain.Height()));
+        BOOST_CHECK(!(GetBlockScriptFlags(*cs.m_chain.Tip(),manager) & SCRIPT_VERIFY_WITNESS));
         BOOST_CHECK(!cs.CoinsTip().HaveCoin(point));
         BOOST_CHECK(!cs.CoinsTip().HaveCoin(output));
     }
