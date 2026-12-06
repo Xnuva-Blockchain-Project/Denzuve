@@ -5,6 +5,7 @@
 #include <kernel/chainparams.h>
 
 #include <consensus/amount.h>
+#include <consensus/consensus.h>
 #include <consensus/merkle.h>
 #include <consensus/params.h>
 #include <primitives/block.h>
@@ -190,6 +191,13 @@ public:
 
         // Distinct from Denzuve mainnet.
         pchMessageStart = {0x74, 0x61, 0x78, 0x52};
+#ifdef DENZUVE_QS_MULTINODE_DIAGNOSTIC
+        // Diagnostic binary only, never a release build. Separate P2P magic
+        // from ordinary regtest; the mainnet schedule and identity are unchanged.
+        consensus.quantumshield_activation_height = COINBASE_MATURITY + 1;
+        consensus.SegwitHeight = consensus.quantumshield_activation_height;
+        pchMessageStart = {0x44, 0x5a, 0x51, 0x34};
+#endif
         nDefaultPort = 31337;
         nPruneAfterHeight = 1000;
         m_assumed_blockchain_size = 1;

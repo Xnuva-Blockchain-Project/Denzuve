@@ -1,0 +1,3 @@
+# QS-04 isolated two-node qualification
+
+This diagnostic binary explicitly defines DENZUVE_QS_MULTINODE_DIAGNOSTIC, changes only regtest activation to 21 and uses separate regtest P2P magic. Mainnet height 6000, ordinary release configuration and legacy chain history are unchanged. Never distribute or deploy this diagnostic binary; use only fresh temporary loopback data directories. Actual P2P synchronization, native mining, encrypted protected receiving/spending RPC, pre-funding backup recovery on a second node, a competing longer chain and restart are exercised. GUI, old/new-version interoperability, independent review and real-network qualification remain separate. The previous QS-01, QS-02 and QS-03 workflow results are retained; do not rerun them here.
