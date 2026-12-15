@@ -88,8 +88,8 @@ public:
         consensus.BIP66Height = std::numeric_limits<int>::max();
         consensus.CSVHeight = std::numeric_limits<int>::max();
         // Owner-approved forward witness and Quantum Shield deployment.
-        consensus.SegwitHeight = 6000;
-        consensus.quantumshield_activation_height = 6000;
+        consensus.SegwitHeight = 3400;
+        consensus.quantumshield_activation_height = 3400;
         consensus.MinBIP9WarningHeight = std::numeric_limits<int>::max();
 
         DisableAllVersionBits(consensus);
@@ -97,8 +97,8 @@ public:
         consensus.powLimit =
             uint256{"00000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
         // Owner-approved forward-only mainnet transition (2026-12-04).
-        // Historical Scrypt remains mandatory through block 5999.
-        consensus.randomx_activation_height = 6000;
+        // Historical Scrypt remains mandatory through block 3399.
+        consensus.randomx_activation_height = 3400;
         consensus.randomx_seed_epoch_length = 2048;
         // Owner-approved one-time reset to the existing proof-of-work limit.
         consensus.randomx_initial_nbits = 0x1e0fffff;
@@ -127,10 +127,13 @@ public:
         assert(genesis.hashMerkleRoot ==
                uint256{"cb8d58accf6e38658164002f3258e6f9123206997d234537aa725898c1fb1c62"});
 
-        // Revival source has only explicit genesis/height-1 checkpoints and
-        // no authoritative modern-format seed set in this migration phase.
+        // Optional P2P discovery hints only.
+        // No mandatory connections or consensus privileges.
         vSeeds.clear();
-        vFixedSeeds.clear();
+        vFixedSeeds = {
+            0x01, 0x04, 0x51, 0x82, 0xd0, 0x97, 0x79, 0xa1, // T620
+            0x01, 0x04, 0x54, 0xf7, 0xb5, 0x84, 0x79, 0xa1, // Contabo
+        };
 
         base58Prefixes[PUBKEY_ADDRESS] = {65};
         base58Prefixes[SCRIPT_ADDRESS] = {5};

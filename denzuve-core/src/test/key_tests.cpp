@@ -391,4 +391,78 @@ BOOST_AUTO_TEST_CASE(key_schnorr_tweak_smoke_test)
     secp256k1_context_destroy(secp256k1_context_sign);
 }
 
+
+BOOST_AUTO_TEST_CASE(historical_short_form_private_key)
+{
+    // Synthetic scalar 1; never use production wallet keys in tests.
+    CPrivKey der{0x30, 0x25, 0x02, 0x01, 0x01, 0x04, 0x20};
+    der.resize(39, 0);
+    der.back() = 1;
+
+    for (bool compressed : {false, true}) {
+        CKey expected;
+        expected.Set(der.begin() + 7, der.end(), compressed);
+        BOOST_REQUIRE(expected.IsValid());
+
+        const CPubKey pubkey = expected.GetPubKey();
+
+        CKey restored;
+        BOOST_REQUIRE(restored.Load(der, pubkey, false));
+        BOOST_CHECK(restored.GetPubKey() == pubkey);
+
+        BOOST_REQUIRE(restored.Load(der, pubkey, true));
+        BOOST_CHECK(restored.GetPubKey() == pubkey);
+
+        // Existing modern long-form encoding must remain compatible.
+        BOOST_REQUIRE(restored.Load(
+            expected.GetPrivKey(), pubkey, false));
+
+        // Existing nonminimal long-form representation.
+        CPrivKey long_form = der;
+        long_form.insert(long_form.begin() + 1, 0x81);
+        BOOST_REQUIRE(restored.Load(long_form, pubkey, false));
+
+        CPrivKey other = der;
+        other.back() = 2;
+        CKey wrong;
+        wrong.Set(other.begin() + 7, other.end(), compressed);
+
+        // Reject valid scalars that do not match the stored public key.
+        BOOST_CHECK(!restored.Load(
+            der, wrong.GetPubKey(), false));
+        BOOST_CHECK(!restored.Load(
+            der, wrong.GetPubKey(), true));
+
+        CPrivKey invalid = der;
+        invalid.back() = 0;
+        BOOST_CHECK(!restored.Load(invalid, pubkey, false));
+
+        invalid = der;
+        for (size_t i = 7; i < invalid.size(); ++i) {
+            invalid[i] = 0xff;
+        }
+        BOOST_CHECK(!restored.Load(invalid, pubkey, false));
+
+        invalid = der;
+        invalid.pop_back();
+        BOOST_CHECK(!restored.Load(invalid, pubkey, false));
+
+        invalid = der;
+        invalid[1] = 0x24;
+        BOOST_CHECK(!restored.Load(invalid, pubkey, false));
+
+        invalid = der;
+        invalid[1] = 0x80;
+        BOOST_CHECK(!restored.Load(invalid, pubkey, false));
+
+        invalid = der;
+        invalid[4] = 0x02;
+        BOOST_CHECK(!restored.Load(invalid, pubkey, false));
+
+        invalid = der;
+        invalid[6] = 0x21;
+        BOOST_CHECK(!restored.Load(invalid, pubkey, false));
+    }
+}
+
 BOOST_AUTO_TEST_SUITE_END()
