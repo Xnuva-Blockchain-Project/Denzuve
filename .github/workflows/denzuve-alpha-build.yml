@@ -234,6 +234,40 @@ jobs:
           path: qualification-*.tar.gz
           if-no-files-found: error
           retention-days: 7
+      - name: Relocate macOS application and verify native startup
+        if: matrix.platform == 'macos-arm64'
+        run: |
+          set -euxo pipefail
+          python3 programme/release/package-macos.py qualification evidence/packages.txt portable/Denzuve.app evidence
+          DEST="$(mktemp -d "$RUNNER_TEMP/denzuve-relocated.XXXXXX")"
+          ditto portable/Denzuve.app "$DEST/Denzuve.app"
+          APP="$DEST/Denzuve.app"
+          codesign --verify --deep --strict "$APP"
+          mkdir "$DEST/home"
+          for name in denzuved denzuve-cli denzuve-wallet denzuve-qt; do
+            env -i HOME="$DEST/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin DYLD_PRINT_LIBRARIES=1 QT_QPA_PLATFORM=cocoa "$APP/Contents/MacOS/$name" --version > "evidence/$name-relocated-version.txt" 2> "evidence/$name-loaded-libraries.txt"
+            test -s "evidence/$name-relocated-version.txt"
+            test -s "evidence/$name-loaded-libraries.txt"
+            if grep -E '/opt/homebrew/|/usr/local/|/Users/runner/work/_temp/denzuve-(openssl|capnp)' "evidence/$name-loaded-libraries.txt"; then exit 1; fi
+          done
+          grep -F "$APP/Contents/PlugIns/platforms/libqcocoa.dylib" evidence/denzuve-qt-loaded-libraries.txt
+          mkdir portable-output
+          ditto -c -k --sequesterRsrc --keepParent "$APP" portable-output/denzuve-macos-arm64-portable.zip
+          CHECK="$(mktemp -d "$RUNNER_TEMP/denzuve-archive-check.XXXXXX")"
+          ditto -x -k portable-output/denzuve-macos-arm64-portable.zip "$CHECK"
+          codesign --verify --deep --strict --verbose=2 "$CHECK/Denzuve.app"
+          (cd "$CHECK/Denzuve.app"; shasum -a 256 -c "$GITHUB_WORKSPACE/evidence/packaged-mach-o-SHA256SUMS")
+          (cd portable-output; shasum -a 256 denzuve-macos-arm64-portable.zip > SHA256SUMS)
+          cp portable-output/SHA256SUMS evidence/portable-archive-SHA256SUMS
+          (cd qualification; shasum -a 256 -c SHA256SUMS)
+      - name: Upload macOS portable qualification package
+        if: matrix.platform == 'macos-arm64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: denzuve-portable-macos-arm64
+          path: portable-output/
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload engineering evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
