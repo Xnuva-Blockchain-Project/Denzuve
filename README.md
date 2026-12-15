@@ -1,5 +1,8 @@
 # Denzuve Profundus (DZUV)
 
+> [!IMPORTANT]
+> **Current software:** Use the [Christmas Alpha v1.0.0-alpha.1](https://github.com/Xnuva-Blockchain-Project/Denzuve/releases/tag/v1.0.0-alpha.1) for downloads and the [main branch](https://github.com/Xnuva-Blockchain-Project/Denzuve/tree/main) for maintained source. Earlier release tags and superseded development branches are historical engineering checkpoints only, not supported versions for new installation or mining.
+
 **Christmas 2026 Alpha — v1.0.0-alpha.1 · 15 December 2026**
 
 Denzuve is an independent decentralised cryptocurrency and the continuation of the historical TAO Revival blockchain. Part of the XNUVA Blockchain Project, it preserves its historical ledger, ownership and monetary rules while adopting shared modular engineering.
