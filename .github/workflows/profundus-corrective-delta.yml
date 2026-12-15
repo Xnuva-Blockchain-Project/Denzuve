@@ -1,0 +1,83 @@
+name: Denzuve Profundus R4 consolidated verification
+on:
+  push:
+    branches: [development/profundus-parallel-correction-20261204]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: corrective-delta-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  QT_QPA_PLATFORM: offscreen
+jobs:
+  consolidated:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 120
+    steps:
+      - name: Install existing qualification toolchain
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake ninja-build pkgconf python3 libevent-dev libboost-dev libsqlite3-dev libssl-dev openssl qt6-base-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools libgl-dev libqrencode-dev
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify exact source and prepare dependencies
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git submodule update --init modules/localisation
+          test "$(git -C modules/localisation rev-parse HEAD)" = e78d15a0db30585363ff8e4363e07c20d72c1c45
+          python3 -B -c 'import ast,pathlib; ast.parse(pathlib.Path("programme/qualification/denzuve-profundus/run_t620.py").read_text())'
+          cmake -P programme/qualification/denzuve-profundus/identity_contract.cmake
+      - name: Configure full required native feature set
+        run: |
+          cmake -G Ninja -S denzuve-core -B /tmp/profundus-delta -DCMAKE_BUILD_TYPE=Release -DXNUVA_ENABLE_RANDOMX=ON -DDENZUVE_NATIVE_CPU_MINING=ON -DDENZUVE_ENABLE_QUANTUMSHIELD=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_BITCOIN_BIN=ON -DBUILD_DAEMON=ON -DBUILD_CLI=ON -DBUILD_TX=ON -DBUILD_UTIL=ON -DBUILD_WALLET_TOOL=ON -DBUILD_GUI=ON -DBUILD_GUI_TESTS=ON -DXNUVA_SHARED_LOCALISATION=ON -DXNUVA_LEGACY_ARCHIVE_NAMES=OFF -DINSTALL_MAN=OFF -DWITH_CCACHE=OFF
+      - name: Fail fast on feature configuration and exact module pins
+        run: python3 -B programme/qualification/denzuve-profundus/production_preflight.py /tmp/profundus-delta
+      - name: Build canonical native, wallet, GUI and diagnostic targets once
+        run: |
+          cmake --build /tmp/profundus-delta --parallel 2 --target xnuva_command xnuva_daemon xnuva_rpc_cli xnuva_wallet_gui xnuva_wallet_tool xnuva_transaction_tool xnuva_utility test_bitcoin test_bitcoin-qt xnuva_randomx_selftest xnuva_randomx_wrong_seed_test
+          test -z "$(git ls-files denzuve-core/src/tao)"
+          test -z "$(git -C modules/localisation status --porcelain --untracked-files=all)"
+          for name in denzuve denzuved denzuve-cli denzuve-qt denzuve-wallet denzuve-tx denzuve-util; do
+            test -x "/tmp/profundus-delta/bin/$name"
+            sha256sum "/tmp/profundus-delta/bin/$name"
+          done
+          /tmp/profundus-delta/bin/denzuved --version | grep -F '0.9.0-profundus-dev'
+      - name: Verify targeted native and GUI regression inventory and results
+        run: |
+          python3 -B - <<'PY'
+          import json, subprocess, xml.etree.ElementTree as ET
+          required={"pow_tests","headers_sync_chainwork_tests","miner_tests","native_cpu_mining_tests","native_mainnet_mining_gate_tests","profundus_adapter_tests","profundus_wallet_recovery_tests","profundus_native_wallet_tests","test_bitcoin-qt"}
+          args=["ctest","--test-dir","/tmp/profundus-delta","-R","^("+"|".join(sorted(required))+")$"]
+          inventory=json.loads(subprocess.check_output(args+["--show-only=json-v1"],text=True))
+          names=[t["name"] for t in inventory["tests"]]
+          if len(names)!=len(required) or set(names)!=required:
+              raise SystemExit("Unexpected targeted test inventory: "+str(names))
+          subprocess.run(args+["--output-on-failure","--no-tests=error","--parallel","1","--output-junit","/tmp/r4-native.xml"],check=True)
+          cases=list(ET.parse("/tmp/r4-native.xml").getroot().iter("testcase"))
+          if {c.attrib["name"] for c in cases}!=required or len(cases)!=len(required) or any(c.find(k) is not None for c in cases for k in ("failure","error","skipped")):
+              raise SystemExit("Missing, failed or skipped mandatory targeted test")
+          PY
+          for name in xnuva-randomx-selftest xnuva-randomx-wrong-seed-test; do
+            binary="$(find /tmp/profundus-delta -type f -name "$name" -print)"
+            test -x "$binary"
+            "$binary"
+          done
+      - name: Verify generated reference and desktop packaging in isolation
+        run: |
+          mkdir /tmp/r4-packaging
+          python3 -B denzuve-core/contrib/devtools/generate-config-reference.py --daemon /tmp/profundus-delta/bin/denzuved --output /tmp/r4-packaging/denzuve.conf.example
+          python3 -B denzuve-core/contrib/devtools/generate-manuals.py --manifest denzuve-core/localisation/identity/denzuve.json --bin-dir /tmp/profundus-delta/bin --output-dir /tmp/r4-packaging/manuals
+          test "$(find /tmp/r4-packaging/manuals -name '*.1' -type f | wc -l)" -eq 7
+          cmake --install /tmp/profundus-delta --prefix /tmp/r4-packaging/install --component bitcoin-qt
+          test -x /tmp/r4-packaging/install/bin/denzuve-qt
+          test -s /tmp/r4-packaging/install/share/applications/denzuve.desktop
+          test -s /tmp/r4-packaging/install/share/pixmaps/denzuve.png
+          grep -Fx 'Exec=denzuve-qt' /tmp/r4-packaging/install/share/applications/denzuve.desktop
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test -z "$(git -C modules/localisation status --porcelain --untracked-files=all)"
+          echo 'R4 candidate verification only; no live network, treasury, recovery or sustained-operation qualification claimed.'

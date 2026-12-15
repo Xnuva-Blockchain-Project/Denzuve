@@ -1,0 +1,23 @@
+name: Denzuve DZ-R5C legacy branding inventory
+on:
+  push:
+    branches: [correction/dz-r5-storage-branding-20261205]
+    paths: ['.github/workflows/dz-r5c-branding-inventory.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Inventory active source legacy references without rewriting
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          set +e
+          git grep -n -i -E 'taox|tao_core|tao core|TAO_ENABLE_' -- denzuve-core/src denzuve-core/cmake denzuve-core/CMakeLists.txt
+          rc=$?
+          set -e
+          test "$rc" -le 1
+          echo 'Inventory only: classify historical and compatibility references before removal.'

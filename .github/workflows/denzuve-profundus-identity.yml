@@ -1,0 +1,23 @@
+name: Denzuve Profundus identity contract
+on:
+  push:
+    branches: [development/denzuve-profundus-d6c-identity]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  identity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify display and filename contract
+        run: cmake -P programme/qualification/denzuve-profundus/identity_contract.cmake
+      - name: Verify corrected localisation gitlink
+        run: |
+          test "$(git ls-tree HEAD modules/localisation | awk '{print $3}')" = e78d15a0db30585363ff8e4363e07c20d72c1c45
+          echo 'Identity and dependency pointer only; no GUI compilation claimed.'

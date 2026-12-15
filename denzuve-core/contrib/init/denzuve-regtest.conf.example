@@ -1,0 +1,6 @@
+# Isolated development candidate only. Never substitute for a live configuration.
+regtest=1
+server=1
+listen=0
+connect=0
+dnsseed=0

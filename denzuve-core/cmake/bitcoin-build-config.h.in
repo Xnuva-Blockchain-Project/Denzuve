@@ -1,0 +1,3 @@
+// Compatibility template for historical build tooling.
+#pragma once
+#include <xnuva-build-config.h>
