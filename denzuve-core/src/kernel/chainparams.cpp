@@ -88,8 +88,8 @@ public:
         consensus.BIP66Height = std::numeric_limits<int>::max();
         consensus.CSVHeight = std::numeric_limits<int>::max();
         // Owner-approved forward witness and Quantum Shield deployment.
-        consensus.SegwitHeight = 3400;
-        consensus.quantumshield_activation_height = 3400;
+        consensus.SegwitHeight = 2566;
+        consensus.quantumshield_activation_height = 2566;
         consensus.MinBIP9WarningHeight = std::numeric_limits<int>::max();
 
         DisableAllVersionBits(consensus);
@@ -97,8 +97,8 @@ public:
         consensus.powLimit =
             uint256{"00000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
         // Owner-approved forward-only mainnet transition (2026-12-04).
-        // Historical Scrypt remains mandatory through block 3399.
-        consensus.randomx_activation_height = 3400;
+        // Historical Scrypt remains mandatory through block 2565.
+        consensus.randomx_activation_height = 2566;
         consensus.randomx_seed_epoch_length = 2048;
         // Owner-approved one-time reset to the existing proof-of-work limit.
         consensus.randomx_initial_nbits = 0x1e0fffff;
