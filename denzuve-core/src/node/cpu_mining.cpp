@@ -160,7 +160,12 @@ public:
                 node->connman->GetNodeCount(ConnectionDirection::Both) > 0;
         };
         ApplyArgsManOptions(*context.args,options);
-        auto t=BlockAssembler{chain.ActiveChainstate(),context.mempool.get(),options}.CreateNewBlock();
+        std::unique_ptr<CBlockTemplate> t;
+        try {
+            t=BlockAssembler{chain.ActiveChainstate(),context.mempool.get(),options}.CreateNewBlock();
+        } catch (const MiningReadinessUnavailable&) {
+            return {}; // transient readiness loss; genuine errors still fault
+        }
         if (!t || stop.stop_requested() || chain.m_interrupt) return {};
         auto next=std::make_shared<Candidate>();
         next->block=t->block;

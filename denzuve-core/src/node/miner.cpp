@@ -166,7 +166,7 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
             !anchor || !anchor->phashBlock || anchor->GetBlockHash() != *anchor_hash ||
             anchor->nChainWork < UintToArith256(*work) ||
             pindexPrev->nChainWork < UintToArith256(*work)) {
-            throw std::runtime_error("Denzuve: block production disabled pending canonical chain verification");
+            throw MiningReadinessUnavailable("Denzuve: block production disabled pending canonical chain verification");
         }
     }
     assert(pindexPrev != nullptr);
